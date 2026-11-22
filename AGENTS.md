@@ -1,41 +1,70 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# ec402-mobile
 
-## Expo has changed — do not trust your training data
+App mobile **Fleazo – chợ đồ cũ cho sinh viên**, đồ án thực hành môn EC402 (UIT). React Native + Expo, code theo thiết kế Figma của nhóm.
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+## Cách làm việc (bắt buộc)
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+- **Bàn từng việc một.** Mỗi quyết định: đưa các lựa chọn kèm lợi/hại và đề xuất, người dùng chốt rồi mới làm.
+- **Hỏi rõ trước khi sửa file.** Làm từng bước nhỏ, không tự thêm thư viện, thư mục hay tính năng chưa bàn.
+- **Giải thích khi code.** Người dùng mới học React Native và phải giải thích code khi demo cho thầy. Mỗi bước nói rõ: làm gì, vì sao, file nào chạy lúc nào, giống/khác gì với React/Next.js (người dùng đã làm web Fleazo bằng Next.js + Tailwind).
+- **Ghi `docs/giai-thich.md`.** Cập nhật cộng dồn cùng lúc với code: kiến trúc, điều hướng, đăng nhập, gọi API, chat realtime, thanh toán PayOS… để người dùng đọc lại khi chuẩn bị demo.
+- Ưu tiên bản ổn định, phổ biến hơn bản mới nhất.
+- Sau mỗi phần việc có ý nghĩa, gợi ý một commit message.
 
-## Commands
+## Quy ước
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+- Giao diện app: **tiếng Việt**.
+- Comment trong code: **tiếng Việt**, chỉ ở chỗ cần giải thích.
+- Commit: **Conventional Commits bằng tiếng Anh**, ví dụ `feat(auth): add login screen`.
+- File AGENTS.md viết bằng tiếng Việt.
 
-```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
-```
+## Thiết bị và giới hạn
 
-Run lint and typecheck before declaring any task done.
+- Máy dev Windows, Node 24 LTS (quản lý bằng nvm-windows). Không có Mac, không có tài khoản Apple Developer.
+- Demo trên iPhone qua **Expo Go** → chỉ dùng thư viện có sẵn trong Expo Go, Expo SDK phải khớp bản Expo Go trên App Store (hiện SDK 58). Không build iOS, không push notification.
+- iPhone không gọi được `localhost` của laptop và iOS hay chặn http → gọi backend qua đường hầm https (VS Code Ports để Public).
+- Socket.IO chỉ chạy khi app đang mở → khi app quay lại thì kết nối lại và tải lại dữ liệu.
 
-## Navigation & Routing
+## Backend
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+- Dùng backend có sẵn **fleazo-backend** (`D:\My Projects\fleazo\fleazo-backend`, NestJS + Prisma + PostgreSQL). Không có backend riêng cho môn này.
+- Dev: gọi backend chạy trên máy (DB local). Demo: gọi bản trên Render. Đổi bằng biến `EXPO_PUBLIC_API_URL`.
+- Thêm API cho mobile thẳng trên nhánh `main` của fleazo-backend, chỉ mở rộng, không phá web đang chạy; theo quy ước của repo đó (comment tiếng Anh, không nhắc AGENTS.md). Dự kiến: Google login cho mobile (deep link qua `state` OAuth), `returnUrl` tùy chọn cho `/membership/purchase`. Bàn trước khi sửa.
+- Thanh toán: chỉ **gói thành viên qua PayOS**. Không làm đẩy tin, gia hạn tin. Webhook PayOS chỉ test được trên Render.
 
-## Building with EAS
+## Thiết kế
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+- Code đúng theo file Figma **"Fleazo Mobile"** (fileKey `HMDmhE5taMYXkWXSYddri6`), đọc bằng Figma MCP. Toàn bộ màn đã duyệt (01–30c, trang "Screens"); hệ màu, chữ, component ở trang "Design System".
+- Phong cách "chợ phiên, giấy kraft": nền kem giấy, cam đất, xanh rêu, viền mực đậm, bóng đổ cứng, nhãn giá và sticker dán xéo. Không dùng lại phong cách web Fleazo.
+- Font: Bricolage Grotesque (tiêu đề), Be Vietnam Pro (nội dung), Patrick Hand (chữ viết tay). Icon: Phosphor, nét Bold.
+- Khung thiết kế 393×852; máy demo iPhone 15 Pro Max (430×932); kiểm tra thêm cỡ 375.
 
-## Rules
+## Phạm vi màn hình
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+Tab dưới: Khám phá · Tin nhắn · (+) Đăng tin · Đã lưu · Tài khoản. Khách xem tin tự do, chỉ bị mời đăng nhập khi thao tác cần tài khoản.
+
+- **Xác thực:** đăng nhập (email + Google), đăng ký, OTP, quên mật khẩu 3 bước.
+- **Khám phá:** trang chủ, danh mục 2 cấp, tìm kiếm + bộ lọc, chi tiết tin, xem ảnh, hồ sơ người bán + đánh giá.
+- **Đăng tin:** đăng/sửa tin (nháp, gửi duyệt), trợ lý AI gợi ý từ ảnh, hoàn thiện hồ sơ người bán.
+- **Tin nhắn:** danh sách hội thoại, chat (thẻ tin, trả lời, thu hồi, đã xem, đang nhập, online), chatbot AI.
+- **Tài khoản:** hồ sơ, đổi/đặt mật khẩu, tin của tôi, đã lưu, viết/sửa đánh giá, đánh giá đã viết, gói thành viên + kết quả PayOS.
+
+Không làm: trang admin (duyệt tin trên web khi demo), thông báo, báo cáo vi phạm, chặn người dùng, ảnh trong chat, trang tĩnh.
+
+## Expo: lưu ý kỹ thuật
+
+- **Expo đổi API mỗi bản SDK, đừng tin trí nhớ.** Trước khi viết code đụng tới API của Expo/React Native: xem bản `expo` trong `package.json`, đọc tài liệu đúng bản tại `https://docs.expo.dev/versions/v<bản>.0.0/`, hoặc mục lục `https://docs.expo.dev/llms.txt`.
+- Cài thư viện bằng `npx expo install <tên>` (tự chọn bản hợp với SDK), không dùng `npm install <tên>`.
+- Lệnh hay dùng:
+
+  ```bash
+  npx expo start          # chạy server dev, quét QR bằng Expo Go
+  npx expo lint           # kiểm tra code
+  npx tsc --noEmit        # kiểm tra kiểu TypeScript
+  npx expo-doctor         # chẩn đoán lỗi thư viện, cấu hình
+  npx expo install --fix  # sửa bản thư viện không khớp SDK
+  ```
+
+  Chạy lint và typecheck trước khi báo xong việc.
+- Điều hướng bằng **Expo Router**: mỗi file trong `src/app/` là một màn, `_layout.tsx` định nghĩa khung điều hướng. Code không phải màn (component, hook, hàm tiện ích) để ngoài `src/app/`. Import `Link`, `router`, `useLocalSearchParams` từ `expo-router`.
+- Không tạo hay sửa tay thư mục `ios/`, `android/`; cấu hình native qua `app.json`.
