@@ -68,3 +68,17 @@ Không làm: trang admin (duyệt tin trên web khi demo), thông báo, báo cá
   Chạy lint và typecheck trước khi báo xong việc.
 - Điều hướng bằng **Expo Router**: mỗi file trong `src/app/` là một màn, `_layout.tsx` định nghĩa khung điều hướng. Code không phải màn (component, hook, hàm tiện ích) để ngoài `src/app/`. Import `Link`, `router`, `useLocalSearchParams` từ `expo-router`.
 - Không tạo hay sửa tay thư mục `ios/`, `android/`; cấu hình native qua `app.json`.
+
+## Style
+
+- **NativeWind 4.2.x + Tailwind CSS 3** (chốt 2026-11-22; bản 5 còn RC). Viết style bằng `className`; theme Fleazo (màu, font, bo góc…) khai báo trong `tailwind.config.js`, lấy từ Figma.
+- Cấu hình: `tailwind.config.js`, `src/global.css` (import trong `src/app/_layout.tsx`), `babel.config.js`, `metro.config.js`, `nativewind-env.d.ts`.
+- **Màu theo vai trò** (chốt 2026-11-22), khớp biến "Color" trong Figma: `bg-page|surface|sunken|primary|primary-pressed|success|warning|danger|inverse`, `text-primary|secondary|muted|accent|on-primary|on-success|on-warning|on-danger|danger`, `border-strong|default|subtle|danger`. Màu gốc chỉ nằm trong biến `palette` của `tailwind.config.js`, không dùng trực tiếp trong code giao diện. `bg-primary` là cam đất, `text-primary` là mực đen.
+- **Font** nạp bằng `@expo-google-fonts/*` + `useFonts` trong `src/app/_layout.tsx` (giữ màn chờ tới khi nạp xong). Mỗi độ đậm là một tên font riêng; không dùng `font-bold`/`font-semibold` với font Fleazo.
+- **Chữ: luôn dùng `AppText`** (`src/components/app-text.tsx`) thay cho `Text`, chọn `variant` theo kiểu chữ Figma (`display-xl`, `heading-l`, `heading-m`, `title-s`, `body-m` mặc định, `body-s`, `label-m`, `label-s`, `hand-l`, `hand-m`); màu và lề thêm bằng `className`.
+- **Khoảng cách** dùng thang mặc định của Tailwind (`p-1`=4 … `p-10`=40, đã khớp Figma). **Bo góc** theo Figma: `rounded-sm`=4, `rounded-md`=10, `rounded-lg`=16, `rounded-full`. **Viền**: `border-thin`=1.5, `border-bold`=2.
+- **Bóng đổ cứng** (chốt 2026-11-22): dùng `style={hardShadow}` từ `src/constants/shadow.ts` (thuộc tính `boxShadow` của React Native, `3px 3px 0px` màu mực). Không dùng class `shadow-*` của NativeWind (Android không hiện bóng lệch).
+- `darkMode: "class"`: app chỉ có giao diện sáng.
+- Root Stack tắt header mặc định (`headerShown: false`); mỗi màn tự vẽ header theo Figma.
+- Sửa file cấu hình Babel/Metro/Tailwind xong phải chạy lại `npx expo start --clear`.
+- Nội dung sát mép trên/dưới phải tránh vùng an toàn (Dynamic Island, thanh vuốt) bằng `react-native-safe-area-context`.

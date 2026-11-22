@@ -63,3 +63,105 @@ Code không phải màn hình (component dùng lại, hook, hàm gọi API) sẽ
 - iPhone và laptop chung một mạng Wi-Fi. Nếu Wi-Fi chặn kết nối giữa các máy thì chạy `npx expo start --tunnel`.
 - Expo Go bản mới yêu cầu **đăng nhập cùng một tài khoản Expo** trên laptop (`npx expo login`) và trong app Expo Go.
 - Phiên bản Expo SDK của project phải khớp bản Expo Go trên App Store, vì Expo Go chỉ chạy được bản SDK mới nhất.
+- Hot reload chỉ gửi lại code. Metro đọc `babel.config.js`, `metro.config.js`, `tailwind.config.js` **một lần lúc khởi động** → sửa các file cấu hình này thì phải tắt server và chạy lại `npx expo start --clear` (`--clear` xóa bộ nhớ đệm của Metro).
+
+## 6. Viết style bằng NativeWind
+
+React Native không có CSS. Mặc định style viết bằng object JavaScript:
+
+```tsx
+<View style={{ flex: 1, padding: 24, backgroundColor: '#FFFBEB' }} />
+```
+
+**NativeWind** (bản 4, đi với Tailwind CSS 3) cho viết `className` giống Tailwind bên web:
+
+```tsx
+<View className="flex-1 p-6 bg-amber-50" />
+```
+
+Lúc build, NativeWind đọc các class đang dùng, nhờ Tailwind tính ra style, rồi đổi `className` thành `style` mà React Native hiểu. Kết quả trên máy giống hệt viết tay object style.
+
+Các file liên quan:
+
+| File                  | Vai trò                                                                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `tailwind.config.js`  | Khai báo file nào chứa class (`src/**`) và **theme riêng của Fleazo** (màu, font…). Tương đương `@theme` trong CSS của Tailwind 4 bên web |
+| `src/global.css`      | 3 dòng `@tailwind` gốc, nạp một lần trong `src/app/_layout.tsx`                                                                           |
+| `babel.config.js`     | Cho phép viết `className` trên `View`, `Text`… (Babel là bộ dịch code TSX thành JavaScript)                                               |
+| `metro.config.js`     | Gắn NativeWind vào Metro để xử lý `global.css`                                                                                            |
+| `nativewind-env.d.ts` | Khai báo kiểu để TypeScript chấp nhận prop `className`                                                                                    |
+
+Khác với Tailwind trên web: không có hover; một số thuộc tính CSS không tồn tại trên mobile (ví dụ `grid`), bố cục dùng flexbox và **mặc định xếp theo cột** (`flex-direction: column`), ngược với web.
+
+`darkMode: "class"` trong `tailwind.config.js`: Fleazo chỉ có giao diện sáng, app không tự đổi màu khi iPhone bật chế độ tối (để mặc định thì bản web còn báo lỗi "Cannot manually set color scheme").
+
+## 7. Theme Fleazo: màu, font, kiểu chữ
+
+Toàn bộ thông số lấy từ file Figma "Fleazo Mobile" (trang Design System), gọi là **design token**: đặt tên cho từng giá trị thiết kế rồi cả app dùng tên đó thay vì gõ mã màu, cỡ chữ trực tiếp. Muốn đổi tông màu cả app chỉ sửa một chỗ.
+
+### Màu: 2 lớp
+
+1. **Màu gốc** (12 màu, đặt theo chất liệu chợ): paper, kraft, ink (mực), clay (cam đất), moss (xanh rêu), turmeric (vàng nghệ), brick (đỏ gạch), cream. Chỉ nằm trong biến `palette` của `tailwind.config.js`.
+2. **Màu theo vai trò** (23 màu, trỏ vào màu gốc), code chỉ dùng lớp này:
+
+| Loại | Class | Ví dụ |
+| --- | --- | --- |
+| Nền | `bg-page`, `bg-surface`, `bg-sunken`, `bg-primary`, `bg-warning`… | nền màn = `bg-page` (paper-200) |
+| Chữ | `text-primary`, `text-secondary`, `text-muted`, `text-accent`, `text-on-primary`… | chữ chính = `text-primary` (mực đen) |
+| Viền | `border-strong`, `border-default`, `border-subtle`, `border-danger` | viền thẻ = `border-strong` |
+
+Lưu ý: `bg-primary` là **cam đất** (nút chính), còn `text-primary` là **mực đen** (chữ chính) — giống cách đặt tên trong Figma.
+
+### Khoảng cách, bo góc, viền
+
+- **Khoảng cách** Figma (4, 8, 12, 16, 20, 24, 32, 40) khớp sẵn thang của Tailwind: mỗi đơn vị = 4px → `p-4` = 16px, `gap-3` = 12px.
+- **Bo góc** đặt tên theo Figma: `rounded-sm` = 4, `rounded-md` = 10, `rounded-lg` = 16, `rounded-full` = tròn hẳn.
+- **Độ dày viền**: `border-thin` = 1.5px, `border-bold` = 2px (viền mực đậm của thẻ, nút).
+
+### Bóng đổ cứng
+
+Thẻ và nút Fleazo có bóng màu mực lệch 3px sang phải, 3px xuống, **không mờ** (như sticker dán trên giấy). Trên web viết `box-shadow: 3px 3px 0 #2B2118`. Trên mobile, trước đây iOS và Android vẽ bóng theo hai kiểu khác nhau, và Android không vẽ được bóng lệch sắc nét. Từ React Native 0.76 có thuộc tính `boxShadow` viết y như CSS, chạy giống nhau trên iOS, Android và web.
+
+App để sẵn một hằng số dùng chung trong `src/constants/shadow.ts`:
+
+```tsx
+export const hardShadow: ViewStyle = { boxShadow: "3px 3px 0px #2B2118" };
+
+<View className="rounded-lg border-bold border-strong bg-surface p-5" style={hardShadow} />
+```
+
+`className` và `style` dùng chung được trên một thẻ: NativeWind đổi `className` thành style rồi gộp với `style`. Bóng viết bằng `style` (không phải class Tailwind) vì cách đổi class bóng của NativeWind không hiện trên Android.
+
+### Font
+
+3 font Google, nạp bằng gói `@expo-google-fonts/*` trong `src/app/_layout.tsx`:
+
+- **Bricolage Grotesque** (Bold, ExtraBold): tiêu đề.
+- **Be Vietnam Pro** (Regular, Medium, SemiBold): nội dung, nhãn.
+- **Patrick Hand**: chữ viết tay (giá, ghi chú, nhãn dán).
+
+Cách nạp:
+
+1. `SplashScreen.preventAutoHideAsync()` giữ màn chờ khi app vừa mở.
+2. `useFonts({...})` nạp 6 font. Trên iOS font tự thêm không đổi độ đậm theo `fontWeight`, nên **mỗi độ đậm là một tên font riêng** (`BeVietnamPro-SemiBold`…).
+3. Chưa nạp xong thì layout trả về `null` (không vẽ gì); nạp xong mới tắt màn chờ và vẽ app → không bị nháy font.
+
+### Kiểu chữ: component `AppText`
+
+React Native không có chỗ đặt font chung cho cả app như `body` trên web: `<Text>` nào không ghi font sẽ dùng font hệ thống. Vì vậy app dùng component tự viết `AppText` (`src/components/app-text.tsx`) thay cho `<Text>`:
+
+```tsx
+<AppText variant="heading-l" className="text-accent">Lục theo sạp</AppText>
+<AppText>Mặc định là Body M, màu chữ chính</AppText>
+```
+
+- `variant` = một trong 10 kiểu chữ Figma: `display-xl`, `heading-l`, `heading-m`, `title-s`, `body-m`, `body-s`, `label-m`, `label-s`, `hand-l`, `hand-m`. Mỗi variant gắn sẵn font + cỡ chữ + chiều cao dòng (khai báo trong `tailwind.config.js` mục `fontFamily`, `fontSize`).
+- Không ghi `variant` → Body M. Không ghi màu → `text-primary`.
+- `className` vẫn dùng bình thường để thêm màu, lề…
+- TypeScript báo lỗi nếu gõ sai tên variant.
+
+Đây là ví dụ **component dùng lại** của React: định nghĩa một lần, cả app dùng chung, đổi kiểu chữ chỉ sửa một nơi.
+
+### Khung điều hướng
+
+`src/app/_layout.tsx` dùng `<Stack screenOptions={{ headerShown: false }} />`: tắt thanh tiêu đề mặc định của Stack (vốn hiện tên file, ví dụ "index"), vì mỗi màn Fleazo tự vẽ header theo Figma. Cử chỉ vuốt từ mép trái để quay lại vẫn còn.

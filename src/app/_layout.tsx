@@ -1,5 +1,37 @@
+// Nạp CSS Tailwind một lần ở khung ngoài cùng → mọi màn đều dùng được className
+import "../global.css";
+
+import { BeVietnamPro_400Regular, BeVietnamPro_500Medium, BeVietnamPro_600SemiBold } from "@expo-google-fonts/be-vietnam-pro";
+import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque";
+import { PatrickHand_400Regular } from "@expo-google-fonts/patrick-hand";
+import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { useEffect } from "react";
+
+// Giữ màn chờ cho tới khi font nạp xong, tránh chữ nháy từ font hệ thống sang font Fleazo.
+// Gọi ở ngoài component để chạy ngay khi app mở.
+SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  return <Stack />;
+  // Mỗi độ đậm là một tên font riêng: trên iOS, font tự thêm không tự đổi độ đậm theo fontWeight
+  const [loaded, error] = useFonts({
+    "BricolageGrotesque-Bold": BricolageGrotesque_700Bold,
+    "BricolageGrotesque-ExtraBold": BricolageGrotesque_800ExtraBold,
+    "BeVietnamPro-Regular": BeVietnamPro_400Regular,
+    "BeVietnamPro-Medium": BeVietnamPro_500Medium,
+    "BeVietnamPro-SemiBold": BeVietnamPro_600SemiBold,
+    "PatrickHand-Regular": PatrickHand_400Regular,
+  });
+
+  useEffect(() => {
+    // Nạp xong (hoặc lỗi) thì tắt màn chờ; lỗi thì app vẫn chạy bằng font hệ thống
+    if (loaded || error) SplashScreen.hideAsync();
+  }, [loaded, error]);
+
+  // Chưa nạp xong thì chưa vẽ gì, màn chờ vẫn đang che
+  if (!loaded && !error) return null;
+
+  // Tắt thanh tiêu đề mặc định: mỗi màn Fleazo tự vẽ header theo Figma
+  return <Stack screenOptions={{ headerShown: false }} />;
 }
