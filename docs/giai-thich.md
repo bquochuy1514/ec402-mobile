@@ -47,7 +47,7 @@ Chữ trong React Native **bắt buộc** nằm trong `<Text>`; viết chữ tr�
 | `src/app/_layout.tsx` | Khung bao ngoài các màn. `<Stack />` = điều hướng kiểu chồng màn   | `layout.tsx`            |
 | `src/app/index.tsx`   | Màn mở đầu tiên                                                    | `page.tsx`              |
 | `app.json`            | Cấu hình app: tên, icon, màn chờ, `scheme` (link mở thẳng vào app) | `next.config`           |
-| `assets/`             | Icon app, ảnh màn chờ                                              | `public/`               |
+| `assets/` (chưa có)   | Icon app, ảnh màn chờ. Ảnh mẫu Expo đã xóa, chờ làm icon Fleazo    | `public/`               |
 | `package.json`        | Thư viện và lệnh chạy                                              | như Next.js             |
 
 Code không phải màn hình (component dùng lại, hook, hàm gọi API) sẽ để ngoài `src/app/`.

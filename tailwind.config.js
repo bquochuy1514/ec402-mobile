@@ -6,9 +6,9 @@ const palette = {
   kraft300: "#D9C9AE",
   ink900: "#2B2118",
   ink600: "#6B5A48",
-  ink400: "#A8988A",
-  clay500: "#C2521E",
-  clay600: "#A2431A",
+  ink400: "#7A6854", // đậm lên 2026-11-23 cho đủ tương phản 4.5:1
+  clay500: "#B04A1A", // như trên
+  clay600: "#8E3A16",
   moss600: "#3E5C46",
   turmeric400: "#E8B23A",
   brick600: "#B23A2E",
