@@ -1,10 +1,25 @@
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 
 import { AppText } from "@/components/app-text";
 import { hardShadow } from "@/constants/shadow";
+import { api, parseApiError } from "@/lib/api";
 
-// Màn thử theme: màu, font và 10 kiểu chữ Fleazo
+type Category = { id: number; name: string };
+
+// Màn thử theme và thử gọi API (sẽ thay bằng trang chủ)
 export default function Index() {
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  // Gọi API công khai GET /categories khi màn vừa mở, giống useEffect bên web
+  useEffect(() => {
+    api
+      .get<Category[]>("/categories")
+      .then((res) => setCategories(res.data))
+      .catch((err) => setError(parseApiError(err).message ?? null));
+  }, []);
+
   return (
     <View className="flex-1 items-center justify-center bg-page p-6">
       <View
@@ -15,22 +30,22 @@ export default function Index() {
         <AppText variant="heading-l" className="text-accent">
           Heading L · Lục theo sạp
         </AppText>
-        <AppText variant="heading-m">Heading M · Mới lên kệ</AppText>
-        <AppText variant="title-s">Title S · Sạp của người bán</AppText>
-        <AppText>Body M (mặc định) · Giáo trình còn sạch, gửi đúng hẹn.</AppText>
-        <AppText variant="body-s" className="text-secondary">
-          Body S · Linh Trung · 2 ngày
-        </AppText>
-        <AppText variant="label-m">Label M · Nhắn người bán</AppText>
-        <AppText variant="label-s" className="text-muted">
-          Label S · Tiêu đề
-        </AppText>
-        <AppText variant="hand-l" className="text-accent">
-          Hand L · 45.000đ
-        </AppText>
-        <AppText variant="hand-m" className="text-accent">
-          Hand M · 4 sao · Ưng ý
-        </AppText>
+        <AppText variant="title-s">Danh mục từ API:</AppText>
+        {error ? (
+          <AppText variant="body-s" className="text-danger">
+            {error}
+          </AppText>
+        ) : categories.length === 0 ? (
+          <AppText variant="body-s" className="text-muted">
+            Đang tải…
+          </AppText>
+        ) : (
+          categories.map((c) => (
+            <AppText key={c.id} variant="body-s" className="text-secondary">
+              • {c.name}
+            </AppText>
+          ))
+        )}
         <View
           className="mt-2 self-start rounded-md border-bold border-strong bg-primary px-4 py-3"
           style={hardShadow}

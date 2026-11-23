@@ -63,7 +63,8 @@ Code không phải màn hình (component dùng lại, hook, hàm gọi API) sẽ
 - iPhone và laptop chung một mạng Wi-Fi. Nếu Wi-Fi chặn kết nối giữa các máy thì chạy `npx expo start --tunnel`.
 - Expo Go bản mới yêu cầu **đăng nhập cùng một tài khoản Expo** trên laptop (`npx expo login`) và trong app Expo Go.
 - Phiên bản Expo SDK của project phải khớp bản Expo Go trên App Store, vì Expo Go chỉ chạy được bản SDK mới nhất.
-- Hot reload chỉ gửi lại code. Metro đọc `babel.config.js`, `metro.config.js`, `tailwind.config.js` **một lần lúc khởi động** → sửa các file cấu hình này thì phải tắt server và chạy lại `npx expo start --clear` (`--clear` xóa bộ nhớ đệm của Metro).
+- Hot reload chỉ gửi lại code. Metro đọc `babel.config.js`, `metro.config.js`, `tailwind.config.js`, `.env.local` **một lần lúc khởi động** → sửa các file này, hoặc cài/gỡ thư viện, thì phải tắt server và chạy lại `npx expo start --clear` (`--clear` xóa bộ nhớ đệm của Metro). Không làm vậy Metro có thể báo "Requiring unknown module": nó đánh số mọi file lúc gom code, thư viện đổi mà bảng số cũ vẫn còn.
+- Dòng vàng "No apps connected. Sending sendDevCommand…" chỉ là cảnh báo: server muốn gửi lệnh cho điện thoại nhưng Expo Go đang đóng.
 
 ## 6. Viết style bằng NativeWind
 
@@ -165,3 +166,51 @@ React Native không có chỗ đặt font chung cho cả app như `body` trên w
 ### Khung điều hướng
 
 `src/app/_layout.tsx` dùng `<Stack screenOptions={{ headerShown: false }} />`: tắt thanh tiêu đề mặc định của Stack (vốn hiện tên file, ví dụ "index"), vì mỗi màn Fleazo tự vẽ header theo Figma. Cử chỉ vuốt từ mép trái để quay lại vẫn còn.
+
+## 8. Gọi API: client axios
+
+Mọi lời gọi backend đi qua một client chung `api` trong `src/lib/api.ts`, chuyển gần nguyên từ `lib/api.ts` của web Fleazo:
+
+```tsx
+const res = await api.get<Category[]>("/categories"); // = GET <EXPO_PUBLIC_API_URL>/categories
+```
+
+### Địa chỉ backend: file `.env.local`
+
+```
+EXPO_PUBLIC_API_URL=https://fleazo-backend.onrender.com/api
+```
+
+- Giống `NEXT_PUBLIC_*` bên Next.js: biến có tiền tố `EXPO_PUBLIC_` được Metro chép thẳng vào code lúc gom code → đọc bằng `process.env.EXPO_PUBLIC_API_URL`. Vì vậy **không để bí mật** (khóa API, mật khẩu) trong biến này.
+- `.env.local` không đưa lên git; `.env.example` là file mẫu.
+- Dev gọi backend trên máy qua đường hầm https, demo gọi bản Render: chỉ đổi một dòng này rồi chạy lại `npx expo start --clear`.
+
+### Đăng nhập bằng token (JWT)
+
+Backend không dùng cookie. Đăng nhập xong backend trả về 2 token:
+
+| Token | Hạn | Dùng để |
+| --- | --- | --- |
+| `access_token` | 1 giờ | Gửi kèm mỗi request: header `Authorization: Bearer <token>` |
+| `refresh_token` | 7 ngày | Đổi lấy cặp token mới khi access token hết hạn (`POST /auth/refresh`) |
+
+`api.ts` dùng **interceptor** của axios (hàm chạy tự động trước/sau mọi request):
+
+1. **Trước request:** đọc access token và gắn header `Authorization`.
+2. **Sau response bị 401:** gọi `/auth/refresh` lấy token mới, lưu lại, rồi gửi lại request cũ. Người dùng không thấy gì. Nhiều request cùng 401 thì chỉ làm mới một lần (dùng chung `refreshPromise`).
+3. Làm mới thất bại (refresh token cũng hết hạn) → xóa token, báo phiên đăng nhập hết (`registerAuthFailureHandler`, nối vào phần quản lý đăng nhập sau).
+
+`parseApiError(err)` đổi lỗi axios thành `{ message }` hoặc `{ errors: { email: "..." } }` để màn hình hiện thông báo tiếng Việt.
+
+### Cất token: `src/lib/token-storage.ts`
+
+Khác web duy nhất ở chỗ cất token:
+
+| | Web | Mobile |
+| --- | --- | --- |
+| Nơi cất | `localStorage` | `expo-secure-store`: Keychain của iPhone (mã hóa, app khác không đọc được) |
+| Cách đọc | Đồng bộ `getItem()` | Bất đồng bộ `await getItemAsync()` → interceptor là hàm `async` |
+
+`expo-secure-store` không chạy trên trình duyệt nên khi xem bản web trên laptop, file này tự dùng `localStorage` (kiểm tra `Platform.OS === "web"`).
+
+Lưu ý bản web: backend chỉ cho phép trang web Fleazo gọi tới (CORS), nên bản web của app ở `localhost:8081` bị chặn khi gọi API. App trên iPhone không bị CORS (CORS là luật của trình duyệt).

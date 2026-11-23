@@ -30,6 +30,8 @@ App mobile **Fleazo – chợ đồ cũ cho sinh viên**, đồ án thực hành
 - Dùng backend có sẵn **fleazo-backend** (`D:\My Projects\fleazo\fleazo-backend`, NestJS + Prisma + PostgreSQL). Không có backend riêng cho môn này.
 - Dev: gọi backend chạy trên máy (DB local). Demo: gọi bản trên Render. Đổi bằng biến `EXPO_PUBLIC_API_URL`.
 - Thêm API cho mobile thẳng trên nhánh `main` của fleazo-backend, chỉ mở rộng, không phá web đang chạy; theo quy ước của repo đó (comment tiếng Anh, không nhắc AGENTS.md). Dự kiến: Google login cho mobile (deep link qua `state` OAuth), `returnUrl` tùy chọn cho `/membership/purchase`. Bàn trước khi sửa.
+- **Gọi API** (chốt 2026-11-23): luôn qua `api` trong `src/lib/api.ts` (axios, chuyển từ `lib/api.ts` của web): tự gắn Bearer token, gặp 401 thì tự làm mới token một lần, lỗi đổi bằng `parseApiError`. Token cất qua `src/lib/token-storage.ts` (`expo-secure-store`; bản web dùng `localStorage`). Địa chỉ backend đặt trong `.env.local` (không lên git, mẫu ở `.env.example`).
+- Backend chỉ mở CORS cho `FRONTEND_URL` → bản web của app (localhost:8081) bị chặn khi gọi API; app trên iPhone không bị.
 - Thanh toán: chỉ **gói thành viên qua PayOS**. Không làm đẩy tin, gia hạn tin. Webhook PayOS chỉ test được trên Render.
 
 ## Thiết kế
@@ -80,5 +82,5 @@ Không làm: trang admin (duyệt tin trên web khi demo), thông báo, báo cá
 - **Bóng đổ cứng** (chốt 2026-11-22): dùng `style={hardShadow}` từ `src/constants/shadow.ts` (thuộc tính `boxShadow` của React Native, `3px 3px 0px` màu mực). Không dùng class `shadow-*` của NativeWind (Android không hiện bóng lệch).
 - `darkMode: "class"`: app chỉ có giao diện sáng.
 - Root Stack tắt header mặc định (`headerShown: false`); mỗi màn tự vẽ header theo Figma.
-- Sửa file cấu hình Babel/Metro/Tailwind xong phải chạy lại `npx expo start --clear`.
+- Sửa file cấu hình Babel/Metro/Tailwind, sửa `.env.local`, hoặc cài/gỡ thư viện xong phải tắt server và chạy lại `npx expo start --clear` (không thì Metro báo "Requiring unknown module").
 - Nội dung sát mép trên/dưới phải tránh vùng an toàn (Dynamic Island, thanh vuốt) bằng `react-native-safe-area-context`.
