@@ -45,7 +45,7 @@ Chữ trong React Native **bắt buộc** nằm trong `<Text>`; viết chữ tr�
 | --------------------- | ------------------------------------------------------------------ | ----------------------- |
 | `src/app/`            | Mỗi file là một màn hình; đường dẫn thư mục = đường dẫn màn        | `app/`                  |
 | `src/app/_layout.tsx` | Khung bao ngoài các màn. `<Stack />` = điều hướng kiểu chồng màn   | `layout.tsx`            |
-| `src/app/index.tsx`   | Màn mở đầu tiên                                                    | `page.tsx`              |
+| `src/app/(tabs)/`     | Nhóm 4 tab dưới (xem mục 9). `(tabs)/index.tsx` là màn mở đầu tiên | route group `(tên)`     |
 | `app.json`            | Cấu hình app: tên, icon, màn chờ, `scheme` (link mở thẳng vào app) | `next.config`           |
 | `assets/` (chưa có)   | Icon app, ảnh màn chờ. Ảnh mẫu Expo đã xóa, chờ làm icon Fleazo    | `public/`               |
 | `package.json`        | Thư viện và lệnh chạy                                              | như Next.js             |
@@ -165,7 +165,7 @@ React Native không có chỗ đặt font chung cho cả app như `body` trên w
 
 ### Khung điều hướng
 
-`src/app/_layout.tsx` dùng `<Stack screenOptions={{ headerShown: false }} />`: tắt thanh tiêu đề mặc định của Stack (vốn hiện tên file, ví dụ "index"), vì mỗi màn Fleazo tự vẽ header theo Figma. Cử chỉ vuốt từ mép trái để quay lại vẫn còn.
+`src/app/_layout.tsx` dùng `<Stack screenOptions={{ headerShown: false }}>`: tắt thanh tiêu đề mặc định của Stack (vốn hiện tên file, ví dụ "index"), vì mỗi màn Fleazo tự vẽ header theo Figma. Cử chỉ vuốt từ mép trái để quay lại vẫn còn. Bên trong Stack là nhóm tab và màn Đăng tin, xem mục 9.
 
 ## 8. Gọi API: client axios
 
@@ -214,3 +214,65 @@ Khác web duy nhất ở chỗ cất token:
 `expo-secure-store` không chạy trên trình duyệt nên khi xem bản web trên laptop, file này tự dùng `localStorage` (kiểm tra `Platform.OS === "web"`).
 
 Lưu ý bản web: backend chỉ cho phép trang web Fleazo gọi tới (CORS), nên bản web của app ở `localhost:8081` bị chặn khi gọi API. App trên iPhone không bị CORS (CORS là luật của trình duyệt).
+
+## 9. Điều hướng: thanh tab dưới
+
+### Hai lớp điều hướng lồng nhau
+
+```
+Stack (src/app/_layout.tsx)            chồng màn: màn mới đè lên màn cũ
+├── (tabs)  (src/app/(tabs)/_layout.tsx)   4 tab dưới
+│   ├── index.tsx      Khám phá
+│   ├── tin-nhan.tsx   Tin nhắn
+│   ├── da-luu.tsx     Đã lưu
+│   └── tai-khoan.tsx  Tài khoản
+└── dang-tin.tsx       Đăng tin: trượt từ dưới lên, che cả thanh tab
+```
+
+- **Stack** giống lịch sử trình duyệt: mở màn mới thì đè lên, bấm quay lại thì gỡ màn trên cùng ra.
+- **Tabs**: mỗi tab là một màn **luôn được giữ lại**. Chuyển sang tab khác rồi quay về, màn cũ vẫn y nguyên (đang cuộn tới đâu, đã tải dữ liệu gì), không tải lại. Bên Next.js, chuyển trang thì component trang cũ bị gỡ; ở đây thì không.
+- `(tabs)` có ngoặc là **nhóm đường dẫn**, giống route group của Next.js: gom 4 màn vào chung một layout, tên nhóm không xuất hiện trong đường dẫn (`/tin-nhan`, không phải `/(tabs)/tin-nhan`).
+- Màn Đăng tin để **ngoài** nhóm `(tabs)` nên khi mở nó đè lên toàn bộ, kể cả thanh tab (đúng Figma màn 11). `presentation: "fullScreenModal"` cho màn trượt từ dưới lên và không vuốt xuống để đóng được, tránh lỡ tay mất tin đang viết; muốn đóng phải bấm ✕ (`router.back()`).
+
+### Thanh tab tự vẽ: `src/components/tab-bar.tsx`
+
+Thanh tab mặc định của thư viện không giống Figma (không có nút + nổi, viền mực, bóng cứng), nên app vẽ lại và đưa vào qua prop `tabBar`:
+
+```tsx
+// src/app/(tabs)/_layout.tsx
+<Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
+```
+
+Expo Router gọi `TabBar` và truyền vào:
+
+| Prop | Là gì | Dùng để |
+| --- | --- | --- |
+| `state.routes`, `state.index` | danh sách tab và vị trí tab đang mở | vẽ từng nút, tô nền cho tab đang mở |
+| `emitter` | bộ phát sự kiện | báo `tabPress` cho màn (sau này: bấm lại tab đang mở thì cuộn lên đầu) |
+| `navigateToTab(key)` | hàm chuyển tab | gọi khi bấm một tab khác |
+| `insets` | khoảng cần chừa ở 4 mép màn hình | chừa chỗ cho thanh vuốt của iPhone ở đáy |
+
+Nút **Đăng tin** ở giữa không phải tab: nó chỉ gọi `router.push("/dang-tin")` (giống `router.push` của Next.js). Code chèn nút này vào giữa danh sách 4 tab: `[tab1, tab2, nút +, tab3, tab4]`.
+
+`Tabs` import từ `expo-router/js-tabs` (SDK 58 đổi chỗ, import từ `expo-router` vẫn chạy nhưng bị đánh dấu cũ).
+
+### Vùng an toàn (safe area)
+
+iPhone đời mới có **Dynamic Island** ở trên và **thanh vuốt** ở dưới. Nội dung đặt sát mép sẽ bị che. Thư viện `react-native-safe-area-context` cho biết mỗi mép cần chừa bao nhiêu (`insets`), Expo Router đã bọc sẵn ở ngoài cùng.
+
+- **Mép trên:** mỗi màn bọc trong `<SafeAreaView edges={["top"]}>`, tự đẩy nội dung xuống dưới Dynamic Island. `SafeAreaView` tự đặt padding để chừa chỗ, nên **padding riêng của màn phải đặt ở `View` bên trong**, đặt chung sẽ bị đè mất.
+- **Mép dưới:** thanh tab lấy `insets.bottom` (khoảng 34px trên iPhone có thanh vuốt). Figma chừa 26px, nên code chừa `insets.bottom - 8`, tối thiểu 12px cho máy không có thanh vuốt.
+
+Không giống web: trình duyệt tự lo phần này, còn trên app mỗi màn phải tự chừa.
+
+### Icon: Phosphor
+
+Figma dùng bộ icon **Phosphor, nét Bold**. App cài `phosphor-react-native` (vẽ icon bằng `react-native-svg`). Import **riêng từng icon** để app chỉ nạp đúng icon cần dùng (cả bộ hơn 1.500 icon, nạp hết thì bundle nặng thêm vài MB):
+
+```tsx
+import { HouseIcon } from "phosphor-react-native/src/icons/House";
+
+<HouseIcon size={24} weight="bold" color={colors.textPrimary} />
+```
+
+Icon nhận màu qua prop `color` (không qua `className`), nên các màu cần dùng trong JavaScript đặt ở `src/constants/colors.ts`, giá trị khớp `tailwind.config.js`.

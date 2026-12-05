@@ -1,0 +1,93 @@
+import { router } from "expo-router";
+import type { BottomTabBarProps } from "expo-router/js-tabs";
+import { ChatCircleDotsIcon } from "phosphor-react-native/src/icons/ChatCircleDots";
+import { HeartIcon } from "phosphor-react-native/src/icons/Heart";
+import { HouseIcon } from "phosphor-react-native/src/icons/House";
+import { PlusIcon } from "phosphor-react-native/src/icons/Plus";
+import { UserCircleIcon } from "phosphor-react-native/src/icons/UserCircle";
+import { Pressable, View } from "react-native";
+
+import { AppText } from "@/components/app-text";
+import { colors } from "@/constants/colors";
+import { hardShadow } from "@/constants/shadow";
+
+// Nhãn và icon của 4 tab, khóa là tên file trong src/app/(tabs)/
+const TABS = {
+  index: { label: "Khám phá", Icon: HouseIcon },
+  "tin-nhan": { label: "Tin nhắn", Icon: ChatCircleDotsIcon },
+  "da-luu": { label: "Đã lưu", Icon: HeartIcon },
+  "tai-khoan": { label: "Tài khoản", Icon: UserCircleIcon },
+} as const;
+
+type TabName = keyof typeof TABS;
+
+// Thanh tab dưới vẽ theo component "TabBar" trong Figma.
+// Expo Router gọi hàm này và truyền vào: state (tab nào đang mở), emitter (phát sự kiện),
+// navigateToTab (chuyển tab), insets (khoảng cần chừa cho thanh vuốt của iPhone).
+export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const tabs = state.routes.map((route, index) => {
+    const tab = TABS[route.name as TabName];
+    const focused = index === state.index;
+
+    const onPress = () => {
+      // Báo cho màn biết tab vừa được bấm (màn có thể chặn), rồi mới chuyển tab
+      const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+      if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+    };
+
+    return (
+      <Pressable
+        key={route.key}
+        onPress={onPress}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: focused }}
+        accessibilityLabel={tab.label}
+        className="w-[68px] items-center gap-1 pt-1.5"
+      >
+        {/* Tab đang mở có nền trũng hình viên thuốc sau icon */}
+        <View className={`h-7 w-[52px] items-center justify-center rounded-full ${focused ? "bg-sunken" : ""}`}>
+          <tab.Icon size={24} weight="bold" color={focused ? colors.textPrimary : colors.textSecondary} />
+        </View>
+        <AppText
+          variant="label-s"
+          className={focused ? "text-primary" : "text-secondary"}
+          // Tab đang mở dùng chữ đậm hơn; viết bằng style để chắc chắn đè font của variant
+          style={focused ? { fontFamily: "BeVietnamPro-SemiBold" } : undefined}
+        >
+          {tab.label}
+        </AppText>
+      </Pressable>
+    );
+  });
+
+  // Nút Đăng tin chen vào giữa: không phải tab, bấm thì mở màn đăng tin đè lên
+  const postButton = (
+    <Pressable
+      key="dang-tin"
+      onPress={() => router.push("/dang-tin")}
+      accessibilityRole="button"
+      accessibilityLabel="Đăng tin"
+      className="w-[68px] items-center gap-1"
+    >
+      <View
+        className="h-[52px] w-[52px] items-center justify-center rounded-full border-bold border-strong bg-primary"
+        style={hardShadow}
+      >
+        <PlusIcon size={26} weight="bold" color={colors.textOnPrimary} />
+      </View>
+      <AppText variant="label-s" style={{ fontFamily: "BeVietnamPro-SemiBold" }}>
+        Đăng tin
+      </AppText>
+    </Pressable>
+  );
+
+  return (
+    <View
+      className="flex-row items-end justify-between border-t-bold border-strong bg-surface px-2 pt-2"
+      // Figma chừa 26px dưới cùng trên máy có thanh vuốt (34px); máy không có thanh vuốt chừa 12px
+      style={{ paddingBottom: Math.max(insets.bottom - 8, 12) }}
+    >
+      {[...tabs.slice(0, 2), postButton, ...tabs.slice(2)]}
+    </View>
+  );
+}

@@ -1,0 +1,7 @@
+// Một số màu theo vai trò dùng trong code JavaScript, ở những chỗ không viết được className
+// (ví dụ prop `color` của icon). Giá trị phải khớp palette trong tailwind.config.js.
+export const colors = {
+  textPrimary: "#2B2118", // ink900
+  textSecondary: "#6B5A48", // ink600
+  textOnPrimary: "#FFF6EC", // cream50
+} as const;

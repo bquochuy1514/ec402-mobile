@@ -30,6 +30,7 @@ App mobile **Fleazo – chợ đồ cũ cho sinh viên**, đồ án thực hành
 - Dùng backend có sẵn **fleazo-backend** (`D:\My Projects\fleazo\fleazo-backend`, NestJS + Prisma + PostgreSQL). Không có backend riêng cho môn này.
 - Dev: gọi backend chạy trên máy (DB local). Demo: gọi bản trên Render. Đổi bằng biến `EXPO_PUBLIC_API_URL`.
 - Thêm API cho mobile thẳng trên nhánh `main` của fleazo-backend, chỉ mở rộng, không phá web đang chạy; theo quy ước của repo đó (comment tiếng Anh, không nhắc AGENTS.md). Dự kiến: Google login cho mobile (deep link qua `state` OAuth), `returnUrl` tùy chọn cho `/membership/purchase`. Bàn trước khi sửa.
+- **Sắp xếp tin** (đã thêm 2026-11-24): `GET /products` nhận `sort` tùy chọn = `relevance` | `newest` | `price_asc` | `price_desc`. Không gửi thì giữ thứ tự cũ (khớp từ khóa trước, rồi mới nhất). Màn 03b có mục "Sắp xếp" (Phù hợp · Mới nhất · Giá thấp · Giá cao). Bản Render chỉ có khi đã push và deploy lại.
 - **Gọi API** (chốt 2026-11-23): luôn qua `api` trong `src/lib/api.ts` (axios, chuyển từ `lib/api.ts` của web): tự gắn Bearer token, gặp 401 thì tự làm mới token một lần, lỗi đổi bằng `parseApiError`. Token cất qua `src/lib/token-storage.ts` (`expo-secure-store`; bản web dùng `localStorage`). Địa chỉ backend đặt trong `.env.local` (không lên git, mẫu ở `.env.example`).
 - Backend chỉ mở CORS cho `FRONTEND_URL` → bản web của app (localhost:8081) bị chặn khi gọi API; app trên iPhone không bị.
 - Thanh toán: chỉ **gói thành viên qua PayOS**. Không làm đẩy tin, gia hạn tin. Webhook PayOS chỉ test được trên Render.
@@ -38,8 +39,14 @@ App mobile **Fleazo – chợ đồ cũ cho sinh viên**, đồ án thực hành
 
 - Code đúng theo file Figma **"Fleazo Mobile"** (fileKey `HMDmhE5taMYXkWXSYddri6`), đọc bằng Figma MCP. Toàn bộ màn đã duyệt (01–30c, trang "Screens"); hệ màu, chữ, component ở trang "Design System".
 - Phong cách "chợ phiên, giấy kraft": nền kem giấy, cam đất, xanh rêu, viền mực đậm, bóng đổ cứng, nhãn giá và sticker dán xéo. Không dùng lại phong cách web Fleazo.
+- **Nghiêng** (chốt 2026-11-23): chỉ nghiêng thứ "dán lên", không nghiêng thứ để bấm hay để đọc. Giữ: nhãn giá −4°, sticker trang trí không bấm được (icon màn trống, icon hộp thoại, sticker kết quả thanh toán, phong bì OTP, logo màn đăng nhập), góc 3–6°. Mọi nút, ô, thẻ có nút, dòng chữ cần đọc: 0°.
 - Font: Bricolage Grotesque (tiêu đề), Be Vietnam Pro (nội dung), Patrick Hand (chữ viết tay). Icon: Phosphor, nét Bold.
 - Khung thiết kế 393×852; máy demo iPhone 15 Pro Max (430×932); kiểm tra thêm cỡ 375.
+- **Tên gọi** (chốt 2026-11-23): ẩn dụ "chợ" chỉ nằm ở lời (câu chào, màn trống, lời chúc mừng), không nằm ở nhãn (tab, nút, tiêu đề, nhãn ô nhập). "chợ" chỉ có một nghĩa là app Fleazo. Từ thống nhất: **Danh mục** (không "sạp"), **Đăng tin**, **Tin mới đăng**, **Trang người bán**, **Đã lưu**, **hiển thị** (không "bày", "lên kệ"), nút **Đánh dấu đã bán**, **Hủy tin**, **Gửi duyệt**. Tên gói giữ "Basic", "Premium". Nút ghi đúng hành động, hộp xác nhận lặp lại đúng tên nút.
+- **Độ tương phản** (chốt 2026-11-23): chữ phải đạt 4.5:1 (WCAG AA). Đã đậm hóa `ink400` → #7A6854, `clay500` → #B04A1A, `clay600` → #8E3A16. Chữ trên nền trũng (`bg-sunken`) luôn dùng `text-primary`; không đặt `text-muted` trên nền trũng hay nền tối.
+- **Vùng chạm** (chốt 2026-11-23): mọi thứ bấm được có vùng chạm tối thiểu 44×44. Hình vẽ nhỏ hơn (chip, nút ✕, nút tròn) giữ đúng cỡ Figma, nới vùng chạm bằng `hitSlop` của `Pressable`. Hai thứ bấm được cạnh nhau cách nhau ít nhất 8px.
+- **Hộp xác nhận** (chốt 2026-11-23): chỉ hỏi trước việc không hoàn tác được hoặc làm mất dữ liệu (Hủy tin, Đánh dấu đã bán, Bỏ tin đang viết). Không hỏi khi đăng xuất. Nút của việc nguy hiểm dùng màu `danger`; lựa chọn an toàn (Lưu nháp, Giữ lại) dùng màu thường.
+- **Ô mật khẩu** (chốt 2026-11-23): placeholder là chữ gợi ý ("Nhập mật khẩu", "Nhập lại mật khẩu"), không dùng dấu chấm. Chữ đã gõ dùng `text-primary`, chỉ placeholder dùng `text-muted`.
 
 ## Phạm vi màn hình
 
@@ -82,5 +89,7 @@ Không làm: trang admin (duyệt tin trên web khi demo), thông báo, báo cá
 - **Bóng đổ cứng** (chốt 2026-11-22): dùng `style={hardShadow}` từ `src/constants/shadow.ts` (thuộc tính `boxShadow` của React Native, `3px 3px 0px` màu mực). Không dùng class `shadow-*` của NativeWind (Android không hiện bóng lệch).
 - `darkMode: "class"`: app chỉ có giao diện sáng.
 - Root Stack tắt header mặc định (`headerShown: false`); mỗi màn tự vẽ header theo Figma.
+- **Điều hướng** (chốt 2026-11-24): 4 tab trong `src/app/(tabs)/` (`index` Khám phá, `tin-nhan`, `da-luu`, `tai-khoan`), dùng `Tabs` từ `expo-router/js-tabs` với thanh tab tự vẽ `src/components/tab-bar.tsx`. Nút + giữa không phải tab: `router.push("/dang-tin")`, màn `src/app/dang-tin.tsx` nằm ngoài `(tabs)`, `presentation: "fullScreenModal"`. Màn cần che thanh tab thì đặt ngoài `(tabs)`. Tên đường dẫn tiếng Việt không dấu, gạch nối, như web Fleazo.
+- **Icon** (chốt 2026-11-24): `phosphor-react-native`, `weight="bold"`, import riêng từng icon: `import { HouseIcon } from "phosphor-react-native/src/icons/House"` (không import từ gốc gói, nạp cả bộ). Màu icon truyền qua prop `color` lấy từ `src/constants/colors.ts` (khớp `tailwind.config.js`, thêm màu khi cần).
 - Sửa file cấu hình Babel/Metro/Tailwind, sửa `.env.local`, hoặc cài/gỡ thư viện xong phải tắt server và chạy lại `npx expo start --clear` (không thì Metro báo "Requiring unknown module").
-- Nội dung sát mép trên/dưới phải tránh vùng an toàn (Dynamic Island, thanh vuốt) bằng `react-native-safe-area-context`.
+- Nội dung sát mép trên/dưới phải tránh vùng an toàn (Dynamic Island, thanh vuốt) bằng `react-native-safe-area-context`. Màn bọc `<SafeAreaView edges={["top"]}>`; padding riêng đặt ở `View` bên trong (SafeAreaView tự đặt padding nên đè mất `p-*` ghi chung). Thanh tab tự chừa đáy bằng `insets.bottom`.

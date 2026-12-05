@@ -32,6 +32,13 @@ export default function RootLayout() {
   // Chưa nạp xong thì chưa vẽ gì, màn chờ vẫn đang che
   if (!loaded && !error) return null;
 
-  // Tắt thanh tiêu đề mặc định: mỗi màn Fleazo tự vẽ header theo Figma
-  return <Stack screenOptions={{ headerShown: false }} />;
+  // Tắt thanh tiêu đề mặc định: mỗi màn Fleazo tự vẽ header theo Figma.
+  // (tabs) là 4 tab dưới; dang-tin trượt từ dưới lên che cả thanh tab.
+  // fullScreenModal (khác "modal"): không vuốt xuống để đóng được, tránh lỡ tay mất tin đang viết.
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="dang-tin" options={{ presentation: "fullScreenModal" }} />
+    </Stack>
+  );
 }
