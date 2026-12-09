@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppText } from "@/components/app-text";
+import { AppText } from "@/components/ui/app-text";
 
 // Màn tạm cho các tab chưa làm: chỉ có tiêu đề.
 // SafeAreaView edges={["top"]} đẩy nội dung xuống dưới Dynamic Island / tai thỏ.

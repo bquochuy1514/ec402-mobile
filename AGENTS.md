@@ -30,9 +30,11 @@ App mobile **Fleazo – chợ đồ cũ cho sinh viên**, đồ án thực hành
 - Dùng backend có sẵn **fleazo-backend** (`D:\My Projects\fleazo\fleazo-backend`, NestJS + Prisma + PostgreSQL). Không có backend riêng cho môn này.
 - Dev: gọi backend chạy trên máy (DB local). Demo: gọi bản trên Render. Đổi bằng biến `EXPO_PUBLIC_API_URL`.
 - Thêm API cho mobile thẳng trên nhánh `main` của fleazo-backend, chỉ mở rộng, không phá web đang chạy; theo quy ước của repo đó (comment tiếng Anh, không nhắc AGENTS.md). Dự kiến: Google login cho mobile (deep link qua `state` OAuth), `returnUrl` tùy chọn cho `/membership/purchase`. Bàn trước khi sửa.
-- **Sắp xếp tin** (đã thêm 2026-11-24): `GET /products` nhận `sort` tùy chọn = `relevance` | `newest` | `price_asc` | `price_desc`. Không gửi thì giữ thứ tự cũ (khớp từ khóa trước, rồi mới nhất). Màn 03b có mục "Sắp xếp" (Phù hợp · Mới nhất · Giá thấp · Giá cao). Bản Render chỉ có khi đã push và deploy lại.
+- **Sắp xếp tin** (đã thêm 2026-11-24): `GET /products` nhận `sort` tùy chọn = `relevance` | `newest` | `price_asc` | `price_desc`. Không gửi thì giữ thứ tự cũ (khớp từ khóa trước, rồi mới nhất). Màn 03b có mục "Sắp xếp" (Phù hợp · Mới nhất · Giá thấp · Giá cao). Bản Render đã có (kiểm 2026-12-09).
 - **Gọi API** (chốt 2026-11-23): luôn qua `api` trong `src/lib/api.ts` (axios, chuyển từ `lib/api.ts` của web): tự gắn Bearer token, gặp 401 thì tự làm mới token một lần, lỗi đổi bằng `parseApiError`. Token cất qua `src/lib/token-storage.ts` (`expo-secure-store`; bản web dùng `localStorage`). Địa chỉ backend đặt trong `.env.local` (không lên git, mẫu ở `.env.example`).
 - Backend chỉ mở CORS cho `FRONTEND_URL` → bản web của app (localhost:8081) bị chặn khi gọi API; app trên iPhone không bị.
+- **Tải dữ liệu** (chốt 2026-12-09): `useEffect` + `useState`, gom trong hook `useApi` (`src/hooks/use-api.ts`): `data`, `loading`, `error`, `refreshing`, `reload`. Không dùng TanStack Query. Hàm gọi API đặt ở `src/lib/<tên>.ts` kèm kiểu dữ liệu; hàm truyền vào `useApi` phải cố định (khai báo ngoài component). Màn danh sách có kéo xuống để tải lại (`RefreshControl`).
+- **Trang chủ** (chốt 2026-12-09): "Tin mới đăng" lấy 10 tin `sort=newest`, xem thêm qua "Xem tất cả" (màn 03). Icon và nhãn ngắn danh mục ghép theo `slug` ở `src/constants/categories.ts`. Dòng "Đang xem quanh…" chưa làm (đang hiện tin cả nước). Giá trên nhãn dạng ngắn "350k", "1,2tr" (`formatShortPrice` trong `src/lib/format.ts`).
 - Thanh toán: chỉ **gói thành viên qua PayOS**. Không làm đẩy tin, gia hạn tin. Webhook PayOS chỉ test được trên Render.
 
 ## Thiết kế
@@ -76,6 +78,7 @@ Không làm: trang admin (duyệt tin trên web khi demo), thông báo, báo cá
 
   Chạy lint và typecheck trước khi báo xong việc.
 - Điều hướng bằng **Expo Router**: mỗi file trong `src/app/` là một màn, `_layout.tsx` định nghĩa khung điều hướng. Code không phải màn (component, hook, hàm tiện ích) để ngoài `src/app/`. Import `Link`, `router`, `useLocalSearchParams` từ `expo-router`.
+- **Thư mục component** (chốt 2026-12-09): chia theo vai trò như web Fleazo: `src/components/ui/` (mảnh giao diện dùng khắp app: `AppText`, `Chip`, `PriceTag`), `layout/` (thanh tab, khung màn), `listings/` (thẻ tin). Nhóm mới (`auth/`, `chat/`, `form/`…) tạo khi làm tới phần đó. Không để file lẻ ở gốc `src/components/`.
 - Không tạo hay sửa tay thư mục `ios/`, `android/`; cấu hình native qua `app.json`.
 
 ## Style
@@ -84,12 +87,12 @@ Không làm: trang admin (duyệt tin trên web khi demo), thông báo, báo cá
 - Cấu hình: `tailwind.config.js`, `src/global.css` (import trong `src/app/_layout.tsx`), `babel.config.js`, `metro.config.js`, `nativewind-env.d.ts`.
 - **Màu theo vai trò** (chốt 2026-11-22), khớp biến "Color" trong Figma: `bg-page|surface|sunken|primary|primary-pressed|success|warning|danger|inverse`, `text-primary|secondary|muted|accent|on-primary|on-success|on-warning|on-danger|danger`, `border-strong|default|subtle|danger`. Màu gốc chỉ nằm trong biến `palette` của `tailwind.config.js`, không dùng trực tiếp trong code giao diện. `bg-primary` là cam đất, `text-primary` là mực đen.
 - **Font** nạp bằng `@expo-google-fonts/*` + `useFonts` trong `src/app/_layout.tsx` (giữ màn chờ tới khi nạp xong). Mỗi độ đậm là một tên font riêng; không dùng `font-bold`/`font-semibold` với font Fleazo.
-- **Chữ: luôn dùng `AppText`** (`src/components/app-text.tsx`) thay cho `Text`, chọn `variant` theo kiểu chữ Figma (`display-xl`, `heading-l`, `heading-m`, `title-s`, `body-m` mặc định, `body-s`, `label-m`, `label-s`, `hand-l`, `hand-m`); màu và lề thêm bằng `className`.
+- **Chữ: luôn dùng `AppText`** (`src/components/ui/app-text.tsx`) thay cho `Text`, chọn `variant` theo kiểu chữ Figma (`display-xl`, `heading-l`, `heading-m`, `title-s`, `body-m` mặc định, `body-s`, `label-m`, `label-s`, `hand-l`, `hand-m`); màu và lề thêm bằng `className`.
 - **Khoảng cách** dùng thang mặc định của Tailwind (`p-1`=4 … `p-10`=40, đã khớp Figma). **Bo góc** theo Figma: `rounded-sm`=4, `rounded-md`=10, `rounded-lg`=16, `rounded-full`. **Viền**: `border-thin`=1.5, `border-bold`=2.
 - **Bóng đổ cứng** (chốt 2026-11-22): dùng `style={hardShadow}` từ `src/constants/shadow.ts` (thuộc tính `boxShadow` của React Native, `3px 3px 0px` màu mực). Không dùng class `shadow-*` của NativeWind (Android không hiện bóng lệch).
 - `darkMode: "class"`: app chỉ có giao diện sáng.
 - Root Stack tắt header mặc định (`headerShown: false`); mỗi màn tự vẽ header theo Figma.
-- **Điều hướng** (chốt 2026-11-24): 4 tab trong `src/app/(tabs)/` (`index` Khám phá, `tin-nhan`, `da-luu`, `tai-khoan`), dùng `Tabs` từ `expo-router/js-tabs` với thanh tab tự vẽ `src/components/tab-bar.tsx`. Nút + giữa không phải tab: `router.push("/dang-tin")`, màn `src/app/dang-tin.tsx` nằm ngoài `(tabs)`, `presentation: "fullScreenModal"`. Màn cần che thanh tab thì đặt ngoài `(tabs)`. Tên đường dẫn tiếng Việt không dấu, gạch nối, như web Fleazo.
+- **Điều hướng** (chốt 2026-11-24): 4 tab trong `src/app/(tabs)/` (`index` Khám phá, `tin-nhan`, `da-luu`, `tai-khoan`), dùng `Tabs` từ `expo-router/js-tabs` với thanh tab tự vẽ `src/components/layout/tab-bar.tsx`. Nút + giữa không phải tab: `router.push("/dang-tin")`, màn `src/app/dang-tin.tsx` nằm ngoài `(tabs)`, `presentation: "fullScreenModal"`. Màn cần che thanh tab thì đặt ngoài `(tabs)`. Tên đường dẫn tiếng Việt không dấu, gạch nối, như web Fleazo.
 - **Icon** (chốt 2026-11-24): `phosphor-react-native`, `weight="bold"`, import riêng từng icon: `import { HouseIcon } from "phosphor-react-native/src/icons/House"` (không import từ gốc gói, nạp cả bộ). Màu icon truyền qua prop `color` lấy từ `src/constants/colors.ts` (khớp `tailwind.config.js`, thêm màu khi cần).
 - Sửa file cấu hình Babel/Metro/Tailwind, sửa `.env.local`, hoặc cài/gỡ thư viện xong phải tắt server và chạy lại `npx expo start --clear` (không thì Metro báo "Requiring unknown module").
 - Nội dung sát mép trên/dưới phải tránh vùng an toàn (Dynamic Island, thanh vuốt) bằng `react-native-safe-area-context`. Màn bọc `<SafeAreaView edges={["top"]}>`; padding riêng đặt ở `View` bên trong (SafeAreaView tự đặt padding nên đè mất `p-*` ghi chung). Thanh tab tự chừa đáy bằng `insets.bottom`.

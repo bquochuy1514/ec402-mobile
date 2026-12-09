@@ -1,0 +1,35 @@
+// Hàm định dạng chữ hiển thị. Bản web dùng dayjs; app tự viết vì chỉ cần vài dạng đơn giản.
+
+// Giá ngắn trên nhãn giá (theo Figma): 350000 → "350k", 1200000 → "1,2tr", 500 → "500đ".
+// Nhận cả chuỗi vì backend trả giá (kiểu Decimal của Prisma) dưới dạng chuỗi.
+export function formatShortPrice(price: number | string): string {
+  const value = Number(price);
+  if (value >= 1_000_000) return `${trimDecimal(value / 1_000_000)}tr`;
+  if (value >= 1_000) return `${trimDecimal(value / 1_000)}k`;
+  return `${value}đ`;
+}
+
+// Giữ tối đa 1 chữ số thập phân, dấu phẩy kiểu Việt Nam: 1.25 → "1,3", 2.0 → "2"
+function trimDecimal(value: number): string {
+  return (Math.round(value * 10) / 10).toString().replace(".", ",");
+}
+
+// Thời gian tương đối: "vừa xong", "5 phút trước", "2 giờ trước", "hôm qua", "3 ngày trước"…
+export function timeAgo(dateString: string): string {
+  const minutes = Math.floor((Date.now() - new Date(dateString).getTime()) / 60_000);
+  if (minutes < 1) return "vừa xong";
+  if (minutes < 60) return `${minutes} phút trước`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} giờ trước`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "hôm qua";
+  if (days < 30) return `${days} ngày trước`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} tháng trước`;
+  return `${Math.floor(months / 12)} năm trước`;
+}
+
+// Bỏ chữ "Phường"/"Xã" đứng đầu cho gọn: "Phường Linh Trung" → "Linh Trung"
+export function shortWardName(wardName: string): string {
+  return wardName.replace(/^(Phường|Xã|Thị trấn|Đặc khu)\s+/, "");
+}

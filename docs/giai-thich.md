@@ -46,6 +46,10 @@ Chữ trong React Native **bắt buộc** nằm trong `<Text>`; viết chữ tr�
 | `src/app/`            | Mỗi file là một màn hình; đường dẫn thư mục = đường dẫn màn        | `app/`                  |
 | `src/app/_layout.tsx` | Khung bao ngoài các màn. `<Stack />` = điều hướng kiểu chồng màn   | `layout.tsx`            |
 | `src/app/(tabs)/`     | Nhóm 4 tab dưới (xem mục 9). `(tabs)/index.tsx` là màn mở đầu tiên | route group `(tên)`     |
+| `src/components/`     | Component dùng lại, chia theo vai trò: `ui/` (chữ, chip, nhãn giá), `layout/` (thanh tab, khung màn), `listings/` (thẻ tin) | `components/` (web cũng chia `ui/`, `layout/`, `listings/`) |
+| `src/lib/`            | Hàm gọi API theo từng nhóm (`products.ts`, `categories.ts`), client axios, hàm định dạng | `lib/` |
+| `src/hooks/`          | Hook tự viết (`useApi`) | `hooks/` |
+| `src/constants/`      | Giá trị cố định dùng trong JavaScript: màu cho icon, bóng đổ, icon danh mục | (web để trong CSS) |
 | `app.json`            | Cấu hình app: tên, icon, màn chờ, `scheme` (link mở thẳng vào app) | `next.config`           |
 | `assets/` (chưa có)   | Icon app, ảnh màn chờ. Ảnh mẫu Expo đã xóa, chờ làm icon Fleazo    | `public/`               |
 | `package.json`        | Thư viện và lệnh chạy                                              | như Next.js             |
@@ -149,7 +153,7 @@ Cách nạp:
 
 ### Kiểu chữ: component `AppText`
 
-React Native không có chỗ đặt font chung cho cả app như `body` trên web: `<Text>` nào không ghi font sẽ dùng font hệ thống. Vì vậy app dùng component tự viết `AppText` (`src/components/app-text.tsx`) thay cho `<Text>`:
+React Native không có chỗ đặt font chung cho cả app như `body` trên web: `<Text>` nào không ghi font sẽ dùng font hệ thống. Vì vậy app dùng component tự viết `AppText` (`src/components/ui/app-text.tsx`) thay cho `<Text>`:
 
 ```tsx
 <AppText variant="heading-l" className="text-accent">Lục theo sạp</AppText>
@@ -234,7 +238,7 @@ Stack (src/app/_layout.tsx)            chồng màn: màn mới đè lên màn c
 - `(tabs)` có ngoặc là **nhóm đường dẫn**, giống route group của Next.js: gom 4 màn vào chung một layout, tên nhóm không xuất hiện trong đường dẫn (`/tin-nhan`, không phải `/(tabs)/tin-nhan`).
 - Màn Đăng tin để **ngoài** nhóm `(tabs)` nên khi mở nó đè lên toàn bộ, kể cả thanh tab (đúng Figma màn 11). `presentation: "fullScreenModal"` cho màn trượt từ dưới lên và không vuốt xuống để đóng được, tránh lỡ tay mất tin đang viết; muốn đóng phải bấm ✕ (`router.back()`).
 
-### Thanh tab tự vẽ: `src/components/tab-bar.tsx`
+### Thanh tab tự vẽ: `src/components/layout/tab-bar.tsx`
 
 Thanh tab mặc định của thư viện không giống Figma (không có nút + nổi, viền mực, bóng cứng), nên app vẽ lại và đưa vào qua prop `tabBar`:
 
@@ -276,3 +280,56 @@ import { HouseIcon } from "phosphor-react-native/src/icons/House";
 ```
 
 Icon nhận màu qua prop `color` (không qua `className`), nên các màu cần dùng trong JavaScript đặt ở `src/constants/colors.ts`, giá trị khớp `tailwind.config.js`.
+
+## 10. Trang chủ Khám phá: tải dữ liệu và thẻ tin
+
+Màn `src/app/(tabs)/index.tsx` (màn 01 trong Figma): logo, ô tìm kiếm, hàng danh mục, thẻ trợ lý AI, lưới **Tin mới đăng** 2 cột. Ô tìm kiếm, nút lọc, "Hỏi AI", "Tất cả", "Xem tất cả" mới chỉ là hình, sẽ nối khi làm các màn tương ứng.
+
+### Đường đi của dữ liệu
+
+```
+Màn HomeScreen
+  └─ useApi(getCategories)            src/hooks/use-api.ts
+       └─ getCategories()             src/lib/categories.ts
+            └─ api.get("/categories") src/lib/api.ts → backend
+```
+
+Tách 3 lớp như web Fleazo (`lib/categories.ts` bên web cũng có `getCategories`):
+
+| Lớp | File | Việc |
+| --- | --- | --- |
+| Gọi API | `src/lib/products.ts`, `src/lib/categories.ts` | Một hàm cho mỗi API, khai báo kiểu dữ liệu trả về |
+| Trạng thái | `src/hooks/use-api.ts` | Đang tải / lỗi / dữ liệu / tải lại |
+| Giao diện | màn + component | Chỉ vẽ theo trạng thái |
+
+### Khác web: không có Server Component
+
+Trang chủ web là Server Component: `await getCategories()` chạy trên server, HTML gửi về đã có dữ liệu. App mobile không có server riêng, mọi code chạy trên điện thoại, nên màn **hiện trước, tải sau**: lần đầu vẽ chữ "Đang tải…", API trả về thì vẽ lại có dữ liệu. Đây chính là cách `useEffect` + `useState` trong React thường (Client Component).
+
+### Hook `useApi`
+
+```tsx
+const categories = useApi(getCategories);
+// categories.data, categories.loading, categories.error, categories.reload()
+```
+
+Bên trong: `useState` giữ dữ liệu, `useEffect` gọi API một lần khi màn mở. Có cờ `cancelled`: nếu màn đóng trước khi API trả về thì bỏ qua kết quả (tránh cập nhật màn đã đóng). Hàm truyền vào phải cố định (khai báo ngoài component), nếu không mỗi lần vẽ lại sẽ là hàm mới và gọi API lại mãi.
+
+**Kéo xuống để tải lại** là cử chỉ quen thuộc trên điện thoại: `ScrollView` nhận `refreshControl={<RefreshControl onRefresh={...} />}`, khi người dùng kéo xuống thì gọi `reload()` của cả danh mục và tin. Web không có sẵn cử chỉ này.
+
+### Thẻ tin `ListingCard`
+
+| Phần | Lấy từ | Ghi chú |
+| --- | --- | --- |
+| Ảnh | `images` có `order` nhỏ nhất | Backend trả mảng ảnh chưa sắp xếp, không lấy `images[0]` |
+| Nhãn giá | `price` (chuỗi, vì Prisma Decimal) | `formatShortPrice`: 350000 → "350k", 12000000 → "12tr" (web ghi "350.000 ₫") |
+| Chip | `condition` | `LIKE_NEW` → "Như mới" (bảng `CONDITION_LABELS`) |
+| Dòng phụ | `wardName`, `createdAt` | Bỏ chữ "Phường" cho gọn, "2 giờ trước" do `timeAgo` tự tính (web dùng thư viện dayjs) |
+
+Ảnh hiện bằng `Image` của **expo-image** (không phải `Image` của React Native): tự lưu ảnh vào bộ nhớ đệm, cuộn qua lại không tải lại, giống `next/image` bên web.
+
+**Lưới 2 cột:** React Native không có CSS Grid. Code chia danh sách thành từng hàng 2 thẻ (`toRows`), mỗi hàng là `flex-row`, mỗi thẻ `flex-1` tự chia đôi bề ngang. Không tính chiều rộng bằng pixel vì số lẻ (174,5px) dễ làm thẻ thứ hai rớt xuống dòng.
+
+### Icon danh mục
+
+Backend chỉ trả tên và `slug`. `src/constants/categories.ts` ghép `slug` với icon Phosphor và nhãn ngắn ("Điện tử & Công nghệ" → "Điện tử"). Danh mục mới chưa có trong bảng thì hiện icon nhãn mác và tên đầy đủ. Thứ tự danh mục giữ theo backend (nhiều tin nhất lên trước).

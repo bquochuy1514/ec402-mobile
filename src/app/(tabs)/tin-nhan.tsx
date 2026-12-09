@@ -1,4 +1,4 @@
-import { PlaceholderScreen } from "@/components/placeholder-screen";
+import { PlaceholderScreen } from "@/components/layout/placeholder-screen";
 
 export default function MessagesScreen() {
   return <PlaceholderScreen title="Tin nhắn" />;

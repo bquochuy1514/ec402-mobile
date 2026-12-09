@@ -1,6 +1,6 @@
 import { Tabs } from "expo-router/js-tabs";
 
-import { TabBar } from "@/components/tab-bar";
+import { TabBar } from "@/components/layout/tab-bar";
 
 // Khung 4 tab dưới. Mỗi file trong thư mục (tabs)/ là một tab;
 // thanh tab tự vẽ theo Figma (src/components/tab-bar.tsx) thay cho thanh mặc định.

@@ -7,7 +7,7 @@ import { PlusIcon } from "phosphor-react-native/src/icons/Plus";
 import { UserCircleIcon } from "phosphor-react-native/src/icons/UserCircle";
 import { Pressable, View } from "react-native";
 
-import { AppText } from "@/components/app-text";
+import { AppText } from "@/components/ui/app-text";
 import { colors } from "@/constants/colors";
 import { hardShadow } from "@/constants/shadow";
 

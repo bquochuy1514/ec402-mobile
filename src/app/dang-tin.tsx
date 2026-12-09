@@ -3,7 +3,7 @@ import { XIcon } from "phosphor-react-native/src/icons/X";
 import { Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppText } from "@/components/app-text";
+import { AppText } from "@/components/ui/app-text";
 import { colors } from "@/constants/colors";
 
 // Màn Đăng tin: nằm ngoài nhóm (tabs) nên che cả thanh tab, mở bằng nút + ở giữa.
