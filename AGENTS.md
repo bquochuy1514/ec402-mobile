@@ -35,6 +35,7 @@ App mobile **Fleazo – chợ đồ cũ cho sinh viên**, đồ án thực hành
 - Backend chỉ mở CORS cho `FRONTEND_URL` → bản web của app (localhost:8081) bị chặn khi gọi API; app trên iPhone không bị.
 - **Tải dữ liệu** (chốt 2026-12-09): `useEffect` + `useState`, gom trong hook `useApi` (`src/hooks/use-api.ts`): `data`, `loading`, `error`, `refreshing`, `reload`. Không dùng TanStack Query. Hàm gọi API đặt ở `src/lib/<tên>.ts` kèm kiểu dữ liệu; hàm truyền vào `useApi` phải cố định (khai báo ngoài component). Màn danh sách có kéo xuống để tải lại (`RefreshControl`).
 - **Trang chủ** (chốt 2026-12-09): "Tin mới đăng" lấy 10 tin `sort=newest`, xem thêm qua "Xem tất cả" (màn 03). Icon và nhãn ngắn danh mục ghép theo `slug` ở `src/constants/categories.ts`. Dòng "Đang xem quanh…" chưa làm (đang hiện tin cả nước). Giá trên nhãn dạng ngắn "350k", "1,2tr" (`formatShortPrice` trong `src/lib/format.ts`).
+- **Chi tiết tin** (chốt 2026-12-09): `src/app/san-pham/[id].tsx` (màn 02) và `src/app/san-pham/[id]/anh.tsx` (màn 06, `fullScreenModal`, chưa có phóng to hai ngón). Backend: `GET /products/:id` trả thêm `seller._count.reviewsReceived` (thêm 2026-12-09, chưa push/deploy); app coi là tùy chọn. Nút ♥, "Nhắn người bán", thẻ người bán tạm chưa bấm được (nối ở phần đăng nhập và màn 05). Chia sẻ bằng `Share` với link `WEB_URL/san-pham/:id` (`src/constants/links.ts`).
 - Thanh toán: chỉ **gói thành viên qua PayOS**. Không làm đẩy tin, gia hạn tin. Webhook PayOS chỉ test được trên Render.
 
 ## Thiết kế
@@ -78,7 +79,7 @@ Không làm: trang admin (duyệt tin trên web khi demo), thông báo, báo cá
 
   Chạy lint và typecheck trước khi báo xong việc.
 - Điều hướng bằng **Expo Router**: mỗi file trong `src/app/` là một màn, `_layout.tsx` định nghĩa khung điều hướng. Code không phải màn (component, hook, hàm tiện ích) để ngoài `src/app/`. Import `Link`, `router`, `useLocalSearchParams` từ `expo-router`.
-- **Thư mục component** (chốt 2026-12-09): chia theo vai trò như web Fleazo: `src/components/ui/` (mảnh giao diện dùng khắp app: `AppText`, `Chip`, `PriceTag`), `layout/` (thanh tab, khung màn), `listings/` (thẻ tin). Nhóm mới (`auth/`, `chat/`, `form/`…) tạo khi làm tới phần đó. Không để file lẻ ở gốc `src/components/`.
+- **Thư mục component** (chốt 2026-12-09): chia theo vai trò như web Fleazo: `src/components/ui/` (mảnh giao diện dùng khắp app: `AppText`, `Chip`, `PriceTag`), `layout/` (thanh tab, khung màn), `listings/` (thẻ tin). Nhóm mới (`auth/`, `chat/`, `form/`…) tạo khi làm tới phần đó. Không để file lẻ ở gốc `src/components/`. Phần riêng của màn chi tiết tin ở `listing-detail/` (giống web).
 - Không tạo hay sửa tay thư mục `ios/`, `android/`; cấu hình native qua `app.json`.
 
 ## Style

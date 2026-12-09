@@ -9,6 +9,11 @@ export function formatShortPrice(price: number | string): string {
   return `${value}đ`;
 }
 
+// Giá đầy đủ ở màn chi tiết (theo Figma): 350000 → "350.000đ"
+export function formatPrice(price: number | string): string {
+  return `${new Intl.NumberFormat("vi-VN").format(Number(price))}đ`;
+}
+
 // Giữ tối đa 1 chữ số thập phân, dấu phẩy kiểu Việt Nam: 1.25 → "1,3", 2.0 → "2"
 function trimDecimal(value: number): string {
   return (Math.round(value * 10) / 10).toString().replace(".", ",");
@@ -32,4 +37,9 @@ export function timeAgo(dateString: string): string {
 // Bỏ chữ "Phường"/"Xã" đứng đầu cho gọn: "Phường Linh Trung" → "Linh Trung"
 export function shortWardName(wardName: string): string {
   return wardName.replace(/^(Phường|Xã|Thị trấn|Đặc khu)\s+/, "");
+}
+
+// Tên tỉnh/thành ngắn: "Thành phố Hồ Chí Minh" → "TP. Hồ Chí Minh", "Tỉnh Bình Dương" → "Bình Dương"
+export function shortProvinceName(provinceName: string): string {
+  return provinceName.replace(/^Thành phố\s+/, "TP. ").replace(/^Tỉnh\s+/, "");
 }

@@ -333,3 +333,78 @@ Bên trong: `useState` giữ dữ liệu, `useEffect` gọi API một lần khi 
 ### Icon danh mục
 
 Backend chỉ trả tên và `slug`. `src/constants/categories.ts` ghép `slug` với icon Phosphor và nhãn ngắn ("Điện tử & Công nghệ" → "Điện tử"). Danh mục mới chưa có trong bảng thì hiện icon nhãn mác và tên đầy đủ. Thứ tự danh mục giữ theo backend (nhiều tin nhất lên trước).
+
+## 11. Chi tiết tin và xem ảnh: màn có tham số
+
+| Màn | File | Đường dẫn | Mở bằng |
+| --- | --- | --- | --- |
+| Chi tiết tin (02) | `src/app/san-pham/[id].tsx` | `/san-pham/12` | Bấm thẻ tin |
+| Xem ảnh (06) | `src/app/san-pham/[id]/anh.tsx` | `/san-pham/12/anh?index=2` | Bấm ảnh ở màn chi tiết |
+
+### Tham số trong đường dẫn
+
+`[id]` trong tên file là **tham số động**, giống `app/san-pham/[id]/page.tsx` bên Next.js. Khác Next.js: không nhận `params` qua props mà đọc bằng hook:
+
+```tsx
+const { id } = useLocalSearchParams<{ id: string }>(); // "/san-pham/12" → id = "12" (luôn là chuỗi)
+```
+
+Mở màn: thẻ tin bọc trong `<Link href={{ pathname: "/san-pham/[id]", params: { id } }} asChild>`, giống `<Link>` của Next.js. `asChild` nghĩa là không tạo thêm thẻ, dùng luôn `Pressable` bên trong làm chỗ bấm. Trong code thì dùng `router.push(...)`.
+
+Hai màn nằm ngoài `(tabs)` nên che thanh tab. Chi tiết tin trượt từ phải sang (vuốt từ mép trái để quay lại, kiểu mặc định của iPhone); xem ảnh là `fullScreenModal` hiện dần lên (`animation: "fade"`).
+
+### Hàm tải phụ thuộc tham số: `useCallback`
+
+`useApi` cần một hàm cố định. Hàm tải chi tiết phụ thuộc `id`, nên không khai báo ngoài component được; bọc `useCallback` để hàm chỉ đổi khi `id` đổi:
+
+```tsx
+const fetchProduct = useCallback(() => getProduct(Number(id)), [id]);
+const { data: product, error, loading, reload } = useApi(fetchProduct);
+```
+
+Tin không tồn tại hoặc đã ẩn: backend trả 404 kèm câu "Sản phẩm không tồn tại", màn hiện câu đó và nút Thử lại.
+
+### Vuốt qua từng ảnh: `FlatList` ngang + `pagingEnabled`
+
+`FlatList` là danh sách cuộn của React Native (chỉ vẽ những phần tử đang thấy, hợp với danh sách dài). `horizontal` cho cuộn ngang, `pagingEnabled` cho mỗi lần vuốt lật trọn một ảnh. Mỗi ảnh rộng đúng bề ngang máy (`useWindowDimensions`). Số đếm "1 / 4" tính từ vị trí cuộn: `Math.round(x / bề ngang)`.
+
+Màn xem ảnh dùng thêm:
+- `initialScrollIndex` + `getItemLayout`: mở thẳng ở ảnh đã bấm (biết trước mỗi ảnh rộng bao nhiêu thì nhảy tới ngay, không phải đo).
+- `scrollToIndex`: nút ‹ › và hàng ảnh nhỏ cuộn tới ảnh thứ i.
+- `<StatusBar style="light" />` (expo-status-bar): nền tối nên chữ giờ, pin đổi sang màu sáng; rời màn thì tự trả lại như cũ.
+- Màn xem ảnh tự tải lại tin theo `id` để lấy danh sách ảnh: đường dẫn chỉ nên chứa id, không nhét cả mảng ảnh.
+
+### Nút chia sẻ: `Share` có sẵn
+
+```tsx
+Share.share({ message: `${title} - ${giá}\n${WEB_URL}/san-pham/${id}` });
+```
+
+Mở bảng chia sẻ của máy (Zalo, Messenger, sao chép…). Link trỏ về web Fleazo nên người nhận không cần cài app.
+
+### Những phần chưa chạy
+
+- Nút ♥ và "Nhắn người bán" cần đăng nhập: nối vào màn Mời đăng nhập (28) khi làm phần đăng nhập.
+- Thẻ người bán: mở hồ sơ người bán (05) khi làm màn đó.
+- Chưa có chụm hai ngón để phóng to ảnh.
+
+### Backend: số lượt đánh giá
+
+`GET /products/:id` vốn trả người bán kèm `avgRating` nhưng không có số lượt đánh giá. Đã thêm vào `fleazo-backend` (`products.service.ts`, hàm `findOne`) một dòng:
+
+```ts
+_count: { select: { reviewsReceived: true } }, // Prisma tự đếm số dòng Review của người bán
+```
+
+Response có thêm `seller._count.reviewsReceived`. Chỉ thêm trường, web Fleazo không bị ảnh hưởng. App coi trường này là tùy chọn: Render chưa deploy bản mới thì chỉ ẩn phần "· 12 đánh giá".
+
+### Component mới
+
+| Component | Thư mục | Việc |
+| --- | --- | --- |
+| `IconButton` | `ui/` | Nút tròn chỉ có icon (quay lại, chia sẻ, đóng, ảnh trước/sau); nút 40px tự nới vùng chạm đủ 44 bằng `hitSlop` |
+| `PriceTag size="large"` | `ui/` | Nhãn giá to ở màn chi tiết: giá đầy đủ "350.000đ", có bóng đổ |
+| `ListingGallery` | `listing-detail/` | Ảnh lớn vuốt ngang, nhãn giá, số đếm |
+| `SellerCard` | `listing-detail/` | Thẻ người bán: ảnh đại diện (không có thì hiện chữ cái đầu), trường, số sao |
+
+Vạch đứt trong bảng thông tin: iOS không vẽ được viền đứt chỉ ở một cạnh, nên vẽ một khung viền đứt rồi cắt chỉ giữ cạnh trên (`DashedDivider`).

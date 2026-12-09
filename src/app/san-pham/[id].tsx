@@ -1,0 +1,185 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { CaretLeftIcon } from "phosphor-react-native/src/icons/CaretLeft";
+import { ClockIcon } from "phosphor-react-native/src/icons/Clock";
+import { HeartIcon } from "phosphor-react-native/src/icons/Heart";
+import { MapPinIcon } from "phosphor-react-native/src/icons/MapPin";
+import { ShareNetworkIcon } from "phosphor-react-native/src/icons/ShareNetwork";
+import { ShieldCheckIcon } from "phosphor-react-native/src/icons/ShieldCheck";
+import { Fragment, useCallback } from "react";
+import { Pressable, ScrollView, Share, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ListingGallery } from "@/components/listing-detail/listing-gallery";
+import { SellerCard } from "@/components/listing-detail/seller-card";
+import { AppText } from "@/components/ui/app-text";
+import { Chip } from "@/components/ui/chip";
+import { IconButton } from "@/components/ui/icon-button";
+import { colors } from "@/constants/colors";
+import { WEB_URL } from "@/constants/links";
+import { hardShadow } from "@/constants/shadow";
+import { useApi } from "@/hooks/use-api";
+import { formatPrice, shortProvinceName, shortWardName, timeAgo } from "@/lib/format";
+import { CONDITION_LABELS, getProduct, type ProductDetail } from "@/lib/products";
+
+// Màn chi tiết tin (màn 02 trong Figma). Đường dẫn /san-pham/12, giống web Fleazo.
+// [id] trong tên thư mục là tham số động, giống app/san-pham/[id]/page.tsx bên Next.js.
+export default function ProductDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
+
+  // Hàm tải phụ thuộc id nên bọc useCallback: id không đổi thì hàm không đổi, useApi không gọi lại
+  const fetchProduct = useCallback(() => getProduct(Number(id)), [id]);
+  const { data: product, error, loading, reload } = useApi(fetchProduct);
+
+  // Nút quay lại luôn hiện, kể cả khi đang tải hay bị lỗi
+  const backButton = <IconButton icon={CaretLeftIcon} label="Quay lại" onPress={() => router.back()} />;
+
+  if (!product) {
+    return (
+      <View className="flex-1 bg-page" style={{ paddingTop: insets.top + 6 }}>
+        <View className="px-4">{backButton}</View>
+        <View className="mt-6 gap-3 px-4">
+          {loading ? (
+            <AppText className="text-secondary">Đang tải…</AppText>
+          ) : (
+            <>
+              <AppText className="text-danger">{error}</AppText>
+              <Pressable onPress={reload} hitSlop={12} accessibilityRole="button" className="self-start">
+                <AppText variant="label-m" className="text-accent">
+                  Thử lại
+                </AppText>
+              </Pressable>
+            </>
+          )}
+        </View>
+      </View>
+    );
+  }
+
+  // Mở bảng chia sẻ của máy (Zalo, Messenger, sao chép…) kèm link tin trên web
+  const share = () =>
+    Share.share({
+      message: `${product.title} - ${formatPrice(product.price)}\n${WEB_URL}/san-pham/${product.id}`,
+    });
+
+  // Mở màn xem ảnh ở đúng ảnh vừa bấm
+  const openImage = (index: number) =>
+    router.push({ pathname: "/san-pham/[id]/anh", params: { id: product.id, index } });
+
+  return (
+    <View className="flex-1 bg-page">
+      <ScrollView contentContainerClassName="gap-5 pb-6">
+        {/* Ảnh tràn lên tận mép trên; nút quay lại và chia sẻ nổi phía trên ảnh, chừa Dynamic Island */}
+        <View>
+          <ListingGallery images={product.images} price={product.price} onOpenImage={openImage} />
+          <View
+            className="absolute left-4 right-4 flex-row justify-between"
+            style={{ top: insets.top + 6 }}
+            pointerEvents="box-none" // chỗ trống giữa 2 nút vẫn vuốt ảnh được
+          >
+            {backButton}
+            <IconButton icon={ShareNetworkIcon} label="Chia sẻ tin" onPress={share} />
+          </View>
+        </View>
+
+        {/* Chip, tiêu đề, thời gian và khu vực */}
+        <View className="gap-2.5 px-4">
+          <View className="flex-row flex-wrap gap-2">
+            <Chip label={CONDITION_LABELS[product.condition]} tone="highlight" />
+            <Chip label={product.category.name} />
+          </View>
+          <AppText variant="heading-l">{product.title}</AppText>
+          <View className="flex-row items-center gap-1.5">
+            <ClockIcon size={16} weight="bold" color={colors.textSecondary} />
+            <AppText variant="body-s" className="text-secondary">
+              Đăng {timeAgo(product.createdAt)} ·
+            </AppText>
+            <MapPinIcon size={16} weight="bold" color={colors.textSecondary} />
+            <AppText variant="body-s" numberOfLines={1} className="flex-shrink text-secondary">
+              {shortWardName(product.wardName)}, {shortProvinceName(product.provinceName)}
+            </AppText>
+          </View>
+        </View>
+
+        <DetailsTable product={product} />
+
+        <View className="gap-2 px-4">
+          <AppText variant="heading-m">Mô tả</AppText>
+          <AppText>{product.description}</AppText>
+        </View>
+
+        <View className="px-4">
+          <SellerCard seller={product.seller} />
+        </View>
+
+        {/* Nhắc an toàn khi gặp mặt mua bán */}
+        <View className="mx-4 flex-row gap-2.5 rounded-[12px] border-thin border-dashed border-strong px-3.5 py-3">
+          <ShieldCheckIcon size={22} weight="bold" color={colors.textPrimary} />
+          <AppText variant="body-s" className="flex-1">
+            Hẹn gặp ở nơi đông người, xem kỹ đồ rồi mới trả tiền. Fleazo không giữ tiền giúp hai bên.
+          </AppText>
+        </View>
+      </ScrollView>
+
+      {/* Thanh dưới cố định. Hai nút cần đăng nhập: tạm chưa bấm được, nối khi làm phần đăng nhập. */}
+      <View
+        className="flex-row items-center gap-3 border-t-bold border-strong bg-surface px-4 pt-3"
+        style={{ paddingBottom: Math.max(insets.bottom - 4, 12) }}
+      >
+        <View className="h-12 w-12 items-center justify-center rounded-md border-bold border-strong bg-surface">
+          <HeartIcon size={22} weight="bold" color={colors.textPrimary} />
+        </View>
+        <View
+          className="h-[52px] flex-1 items-center justify-center rounded-md border-bold border-strong bg-primary"
+          style={hardShadow}
+        >
+          <AppText variant="label-m" className="text-on-primary">
+            Nhắn người bán
+          </AppText>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+// Bảng thông tin: mỗi dòng một nhãn và giá trị, ngăn bằng vạch đứt
+function DetailsTable({ product }: { product: ProductDetail }) {
+  const { category } = product;
+  const rows = [
+    { label: "Tình trạng", value: CONDITION_LABELS[product.condition] },
+    { label: "Danh mục", value: category.parent ? `${category.parent.name} › ${category.name}` : category.name },
+    { label: "Khu vực", value: `${product.wardName}, ${product.provinceName}` },
+  ];
+  // Chưa ai lưu thì bỏ dòng này
+  if (product.saveCount > 0) {
+    rows.push({ label: "Đã có", value: `${product.saveCount} người lưu tin này` });
+  }
+
+  return (
+    <View className="mx-4 rounded-lg border-bold border-strong bg-surface px-4 py-1.5">
+      {rows.map((row, i) => (
+        <Fragment key={row.label}>
+          {i > 0 && <DashedDivider />}
+          <View className="flex-row gap-3 py-2.5">
+            <AppText variant="body-s" className="w-[84px] text-secondary">
+              {row.label}
+            </AppText>
+            <AppText variant="label-m" className="flex-1">
+              {row.value}
+            </AppText>
+          </View>
+        </Fragment>
+      ))}
+    </View>
+  );
+}
+
+// Vạch đứt nằm ngang. iOS không vẽ được viền đứt chỉ ở một cạnh,
+// nên vẽ một khung viền đứt cao 4px rồi cắt, chỉ giữ cạnh trên.
+function DashedDivider() {
+  return (
+    <View className="h-[1.5px] overflow-hidden">
+      <View className="h-[4px] border-thin border-dashed border-subtle" />
+    </View>
+  );
+}

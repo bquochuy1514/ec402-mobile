@@ -39,6 +39,10 @@ export default function RootLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="dang-tin" options={{ presentation: "fullScreenModal" }} />
+      {/* Chi tiết tin: màn mới trượt từ phải sang, vuốt từ mép trái để quay lại (mặc định của Stack) */}
+      <Stack.Screen name="san-pham/[id]" />
+      {/* Xem ảnh: hiện dần lên, phủ kín màn */}
+      <Stack.Screen name="san-pham/[id]/anh" options={{ presentation: "fullScreenModal", animation: "fade" }} />
     </Stack>
   );
 }

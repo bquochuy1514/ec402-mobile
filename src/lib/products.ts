@@ -57,3 +57,26 @@ export function coverImage(product: Product): string | undefined {
   if (product.images.length === 0) return undefined;
   return product.images.reduce((a, b) => (b.order < a.order ? b : a)).url;
 }
+
+// Chi tiết một tin (GET /products/:id): thêm mô tả, danh mục kèm danh mục cha, người bán
+export type ProductDetail = Product & {
+  description: string;
+  saveCount: number;
+  isSaved: boolean;
+  category: { id: number; name: string; parent: { id: number; name: string } | null };
+  seller: {
+    id: number;
+    fullName: string;
+    avatar: string | null;
+    avgRating: number;
+    university: { id: number; name: string } | null;
+    // Số lượt đánh giá. Bản backend cũ chưa có trường này nên để tùy chọn.
+    _count?: { reviewsReceived: number };
+  };
+};
+
+// GET /products/:id: tin không tồn tại hoặc không còn hiển thị thì backend trả 404
+export async function getProduct(id: number): Promise<ProductDetail> {
+  const { data } = await api.get<ProductDetail>(`/products/${id}`);
+  return data;
+}
