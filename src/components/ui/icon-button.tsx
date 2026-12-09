@@ -1,7 +1,8 @@
 import type { Icon } from "phosphor-react-native";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { colors } from "@/constants/colors";
+import { shrinkStyle } from "@/constants/press";
 
 type IconButtonProps = {
   icon: Icon;
@@ -19,10 +20,19 @@ export function IconButton({ icon: IconComponent, label, onPress, size = 44 }: I
       accessibilityLabel={label}
       // Nút 40px: nới vùng chạm cho đủ 44×44
       hitSlop={(44 - size) / 2}
-      className="items-center justify-center rounded-full border-bold border-strong bg-surface"
-      style={({ pressed }) => ({ width: size, height: size, opacity: pressed ? 0.7 : 1 })}
+      // self-start: không bị kéo giãn hết bề ngang khi nằm trong cột (lỗi mũi tên bè ra)
+      className="self-start"
     >
-      <IconComponent size={size === 44 ? 22 : 20} weight="bold" color={colors.textPrimary} />
+      {({ pressed }) => (
+        <View
+          className={`items-center justify-center rounded-full border-bold border-strong ${
+            size === 44 ? "h-11 w-11" : "h-10 w-10"
+          } ${pressed ? "bg-sunken" : "bg-surface"}`}
+          style={shrinkStyle(pressed)}
+        >
+          <IconComponent size={size === 44 ? 22 : 20} weight="bold" color={colors.textPrimary} />
+        </View>
+      )}
     </Pressable>
   );
 }

@@ -6,5 +6,7 @@ export const colors = {
   textMuted: "#7A6854", // ink400
   textOnPrimary: "#FFF6EC", // cream50
   textAccent: "#B04A1A", // clay500
+  success: "#3E5C46", // moss600, dấu tích đạt điều kiện
+  borderDefault: "#6B5A48", // ink600, viền thường của ô nhập
   bgPrimary: "#B04A1A", // clay500, nền/viền cam (ví dụ viền ảnh nhỏ đang chọn)
 } as const;

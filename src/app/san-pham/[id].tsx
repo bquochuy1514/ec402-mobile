@@ -6,7 +6,7 @@ import { MapPinIcon } from "phosphor-react-native/src/icons/MapPin";
 import { ShareNetworkIcon } from "phosphor-react-native/src/icons/ShareNetwork";
 import { ShieldCheckIcon } from "phosphor-react-native/src/icons/ShieldCheck";
 import { Fragment, useCallback } from "react";
-import { Pressable, ScrollView, Share, View } from "react-native";
+import { ScrollView, Share, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ListingGallery } from "@/components/listing-detail/listing-gallery";
@@ -14,6 +14,7 @@ import { SellerCard } from "@/components/listing-detail/seller-card";
 import { AppText } from "@/components/ui/app-text";
 import { Chip } from "@/components/ui/chip";
 import { IconButton } from "@/components/ui/icon-button";
+import { TextButton } from "@/components/ui/text-button";
 import { colors } from "@/constants/colors";
 import { WEB_URL } from "@/constants/links";
 import { hardShadow } from "@/constants/shadow";
@@ -44,11 +45,9 @@ export default function ProductDetailScreen() {
           ) : (
             <>
               <AppText className="text-danger">{error}</AppText>
-              <Pressable onPress={reload} hitSlop={12} accessibilityRole="button" className="self-start">
-                <AppText variant="label-m" className="text-accent">
-                  Thử lại
-                </AppText>
-              </Pressable>
+              <View className="self-start">
+                <TextButton label="Thử lại" onPress={reload} />
+              </View>
             </>
           )}
         </View>

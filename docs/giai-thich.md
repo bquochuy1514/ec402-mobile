@@ -408,3 +408,107 @@ Response có thêm `seller._count.reviewsReceived`. Chỉ thêm trường, web F
 | `SellerCard` | `listing-detail/` | Thẻ người bán: ảnh đại diện (không có thì hiện chữ cái đầu), trường, số sao |
 
 Vạch đứt trong bảng thông tin: iOS không vẽ được viền đứt chỉ ở một cạnh, nên vẽ một khung viền đứt rồi cắt chỉ giữ cạnh trên (`DashedDivider`).
+
+## 12. Đăng nhập: AuthProvider và cụm màn (auth)
+
+### Trạng thái đăng nhập dùng chung: Context
+
+Giống hệt web (`providers/auth-provider.tsx`): `src/providers/auth-provider.tsx` bọc ngoài cùng trong `src/app/_layout.tsx`, màn nào cần thì gọi:
+
+```tsx
+const { user, isLoading, signIn, signOut } = useAuth(); // user = null nghĩa là khách
+```
+
+| Lúc nào | Việc |
+| --- | --- |
+| Mở app | Còn access token từ lần trước → gọi `GET /users/profile` lấy người dùng. Lỗi → xóa token, coi như khách. Trong lúc chờ: `isLoading = true` |
+| `signIn(email, mật khẩu)` | `POST /auth/login` → cất 2 token vào kho bảo mật (`tokenStorage`) → `GET /users/profile` → `setUser` |
+| `signOut()` | `POST /auth/logout` (lỗi mạng cũng bỏ qua) → xóa token → `setUser(null)` |
+| Phiên hết hẳn giữa chừng | `api.ts` làm mới token thất bại → gọi hàm đã đăng ký qua `registerAuthFailureHandler` → `setUser(null)` |
+
+Khác web: token cất trong `expo-secure-store` (Keychain của iPhone, đã mã hóa) thay cho `localStorage`, và mọi thao tác đọc/ghi là `async`.
+
+### Cụm màn đăng nhập mở dạng modal
+
+```
+src/app/(auth)/
+  _layout.tsx             Stack riêng của cụm
+  dang-nhap.tsx           màn 07
+  dang-ky.tsx             màn 08
+  xac-thuc-tai-khoan.tsx  màn 09 (nhập mã OTP)
+```
+
+Stack gốc mở cả nhóm `(auth)` với `presentation: "modal"`: trượt từ dưới lên, vuốt xuống là đóng ("Để sau"). Bên trong cụm, màn mới trượt từ phải sang như thường. Đây là **Stack lồng trong Stack**: Next.js không có khái niệm này vì web chỉ đổi URL.
+
+Đóng cụm và quay về đúng màn đang xem (ví dụ đang xem tin thì quay lại tin đó):
+- `router.back()` ở màn đầu cụm: tự đóng cả cụm.
+- Đăng nhập xong hoặc bấm "Để sau" (`useCloseAuth`): `router.dismissAll()` lùi về màn đầu cụm (nếu đang ở màn sau), rồi `router.back()` đóng cả cụm. (Bản đầu dùng `navigation.getParent()?.goBack()` bị lỗi màn trắng: trong Expo Router, `getParent()` có thể trỏ ra khung điều hướng ngoài cùng, nơi không có gì để quay lại.)
+- `router.dismissTo("/dang-nhap")`: lùi về màn Đăng nhập nếu có trong cụm, không có thì thay màn hiện tại bằng nó (dùng ở "Đã có tài khoản? Đăng nhập" và sau khi xác thực OTP).
+
+### Luồng đăng ký
+
+```
+Đăng ký ──POST /auth/register──▶ backend gửi mã 6 số tới email
+   │
+   ▼
+Xác thực (email truyền qua tham số) ──POST /auth/verify-otp──▶ tài khoản được kích hoạt
+   │
+   ▼
+Đăng nhập (email điền sẵn, hiện "Xác thực xong!") ──signIn──▶ đóng cụm
+```
+
+Đăng nhập bằng tài khoản chưa xác thực: backend trả `errorCode: "ACCOUNT_NOT_VERIFIED"` → màn hiện nút "Xác thực tài khoản" → gửi mã mới (`/auth/resend-otp`) rồi sang màn nhập mã.
+
+### Form: useState và lỗi từ backend
+
+Mỗi ô một `useState` (màn Đăng ký gom 4 ô vào một object), giống form React bên web. Lỗi đến từ hai chỗ, hiện cùng một kiểu (chữ đỏ dưới ô):
+
+1. **Kiểm tra trên máy trước khi gửi** (`src/lib/validation.ts`): bấm nút mà ô trống, email sai dạng, mật khẩu chưa đủ điều kiện, nhập lại không khớp → báo ngay, không gửi. Câu báo lỗi chép đúng từ DTO của backend.
+2. **Lỗi từ backend**: `parseApiError` trả `errors.email`, `errors.password`… (theo từng ô) hoặc `message` (lỗi chung: sai mật khẩu, email đã được dùng…).
+
+Nút gửi luôn bấm được (không làm mờ chờ điền đủ): bấm mà không có phản hồi gì thì người dùng không biết sai ở đâu. Gõ lại vào ô nào thì lỗi của ô đó biến mất. Danh sách điều kiện mật khẩu (`PasswordRules`) vẫn tự tích khi gõ.
+
+`TextInput` (ô nhập của React Native, như `<input>`) có vài prop riêng cho điện thoại:
+- `keyboardType="email-address"`, `autoCapitalize="none"`: bàn phím có @, không tự viết hoa.
+- `textContentType` / `autoComplete`: iPhone gợi ý email, mật khẩu đã lưu, gợi ý mật khẩu mạnh khi đăng ký, tự điền mã OTP vừa nhận.
+- `secureTextEntry`: ẩn chữ thành dấu chấm (nút 👁 bật tắt).
+
+### Ô mã OTP: một ô nhập ẩn, sáu ô vẽ
+
+`OtpInput` có **một** `TextInput` trong suốt phủ lên 6 ô vuông. Gõ, dán mã, xóa lùi, iPhone tự điền mã đều chạy như ô nhập thường; 6 ô chỉ vẽ lại từng chữ số của `value`. Làm 6 ô nhập thật thì phải tự xử lý nhảy ô, xóa lùi, dán cả mã: rất rối.
+
+Đếm ngược 5 phút: lưu **mốc hết hạn** (`expiresAt`), `setInterval` mỗi giây cập nhật `now`, số giây còn lại = mốc − bây giờ. Rời màn thì `clearInterval` (hàm dọn dẹp của `useEffect`). "Gửi lại" khóa 60 giây sau mỗi lần gửi.
+
+### Component mới
+
+| Component | Thư mục | Việc |
+| --- | --- | --- |
+| `TextField` | `ui/` | Ô nhập có nhãn, 3 trạng thái viền (thường / đang gõ / lỗi), dòng lỗi, nút 👁 cho mật khẩu |
+| `Button` | `ui/` | Nút `primary` / `secondary` / `ghost`, trạng thái `disabled` (mờ 40%) và `loading` (vòng xoay) |
+| `AuthScreen` | `auth/` | Khung chung: nền giấy, cuộn được, tự chừa chỗ khi bàn phím hiện |
+| `OtpInput`, `PasswordRules` | `auth/` | Ô mã 6 số; danh sách điều kiện mật khẩu |
+
+### Chưa làm (đợt 2)
+
+Quên mật khẩu (10a–c), màn Mời đăng nhập (28) và nối nút ♥ / "Nhắn người bán" vào đó. Đăng nhập Google để sau, cần sửa backend. Tab Tài khoản hiện là bản tạm (tên, email, nút Đăng xuất).
+
+### Hiệu ứng khi nhấn nút (và một bẫy của NativeWind)
+
+Bản đầu viết `<Pressable className="…" style={({ pressed }) => …}>` như ví dụ của React Native. Với NativeWind, khi có `className` thì **style dạng hàm bị bỏ qua**: nút tròn mất kích thước (mũi tên quay lại bè ngang hoặc teo nhỏ), mất hiệu ứng nhấn, nút bị tắt cũng không mờ đi.
+
+Cách đúng: `Pressable` chỉ lo việc bấm, con của nó là **một hàm** nhận `pressed` và trả về phần vẽ:
+
+```tsx
+<Pressable onPress={...}>
+  {({ pressed }) => <View className="…" style={sinkStyle(pressed)}>…</View>}
+</Pressable>
+```
+
+Hiệu ứng dùng chung ở `src/constants/press.ts`:
+
+| Loại nút | Khi nhấn |
+| --- | --- |
+| Có bóng đổ cứng (nút cam, nút + Đăng tin) | `sinkStyle`: dịch xuống phải 3px đúng bằng bóng và mất bóng, như ấn tờ giấy xuống bàn |
+| Nút tròn, nút viền, thẻ tin | `shrinkStyle`: co nhẹ còn 95%, nền tối đi |
+| Chữ bấm được (`TextButton`: "Đăng ký", "Gửi lại", "Thử lại", "Để sau") | Chữ mờ đi |
+| Tab dưới | Hiện nền viên thuốc sau icon |

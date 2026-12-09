@@ -2,10 +2,11 @@ import { CameraIcon } from "phosphor-react-native/src/icons/Camera";
 import { MagnifyingGlassIcon } from "phosphor-react-native/src/icons/MagnifyingGlass";
 import { SlidersHorizontalIcon } from "phosphor-react-native/src/icons/SlidersHorizontal";
 import { SparkleIcon } from "phosphor-react-native/src/icons/Sparkle";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/app-text";
+import { TextButton } from "@/components/ui/text-button";
 import { ListingCard } from "@/components/listings/listing-card";
 import { categoryDisplay } from "@/constants/categories";
 import { colors } from "@/constants/colors";
@@ -156,11 +157,7 @@ function LoadState({ loading, error, onRetry }: { loading: boolean; error: strin
   return (
     <View className="flex-row items-center gap-3 px-4">
       <AppText className="flex-1 text-danger">{error}</AppText>
-      <Pressable onPress={onRetry} hitSlop={12} accessibilityRole="button">
-        <AppText variant="label-m" className="text-accent">
-          Thử lại
-        </AppText>
-      </Pressable>
+      <TextButton label="Thử lại" onPress={onRetry} />
     </View>
   );
 }

@@ -9,7 +9,7 @@ import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/ui/app-text";
 import { colors } from "@/constants/colors";
-import { hardShadow } from "@/constants/shadow";
+import { sinkStyle } from "@/constants/press";
 
 // Nhãn và icon của 4 tab, khóa là tên file trong src/app/(tabs)/
 const TABS = {
@@ -42,20 +42,25 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
         accessibilityLabel={tab.label}
-        className="w-[68px] items-center gap-1 pt-1.5"
       >
-        {/* Tab đang mở có nền trũng hình viên thuốc sau icon */}
-        <View className={`h-7 w-[52px] items-center justify-center rounded-full ${focused ? "bg-sunken" : ""}`}>
-          <tab.Icon size={24} weight="bold" color={focused ? colors.textPrimary : colors.textSecondary} />
-        </View>
-        <AppText
-          variant="label-s"
-          className={focused ? "text-primary" : "text-secondary"}
-          // Tab đang mở dùng chữ đậm hơn; viết bằng style để chắc chắn đè font của variant
-          style={focused ? { fontFamily: "BeVietnamPro-SemiBold" } : undefined}
-        >
-          {tab.label}
-        </AppText>
+        {({ pressed }) => (
+          <View className="w-[68px] items-center gap-1 pt-1.5">
+            {/* Tab đang mở (hoặc đang bị nhấn) có nền trũng hình viên thuốc sau icon */}
+            <View
+              className={`h-7 w-[52px] items-center justify-center rounded-full ${focused || pressed ? "bg-sunken" : ""}`}
+            >
+              <tab.Icon size={24} weight="bold" color={focused ? colors.textPrimary : colors.textSecondary} />
+            </View>
+            <AppText
+              variant="label-s"
+              className={focused ? "text-primary" : "text-secondary"}
+              // Tab đang mở dùng chữ đậm hơn; viết bằng style để chắc chắn đè font của variant
+              style={focused ? { fontFamily: "BeVietnamPro-SemiBold" } : undefined}
+            >
+              {tab.label}
+            </AppText>
+          </View>
+        )}
       </Pressable>
     );
   });
@@ -67,17 +72,21 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
       onPress={() => router.push("/dang-tin")}
       accessibilityRole="button"
       accessibilityLabel="Đăng tin"
-      className="w-[68px] items-center gap-1"
     >
-      <View
-        className="h-[52px] w-[52px] items-center justify-center rounded-full border-bold border-strong bg-primary"
-        style={hardShadow}
-      >
-        <PlusIcon size={26} weight="bold" color={colors.textOnPrimary} />
-      </View>
-      <AppText variant="label-s" style={{ fontFamily: "BeVietnamPro-SemiBold" }}>
-        Đăng tin
-      </AppText>
+      {({ pressed }) => (
+        <View className="w-[68px] items-center gap-1">
+          {/* Nhấn thì nút tròn "lún" xuống, mất bóng đổ */}
+          <View
+            className="h-[52px] w-[52px] items-center justify-center rounded-full border-bold border-strong bg-primary"
+            style={sinkStyle(pressed)}
+          >
+            <PlusIcon size={26} weight="bold" color={colors.textOnPrimary} />
+          </View>
+          <AppText variant="label-s" style={{ fontFamily: "BeVietnamPro-SemiBold" }}>
+            Đăng tin
+          </AppText>
+        </View>
+      )}
     </Pressable>
   );
 

@@ -1,13 +1,22 @@
 // Nạp CSS Tailwind một lần ở khung ngoài cùng → mọi màn đều dùng được className
 import "../global.css";
 
-import { BeVietnamPro_400Regular, BeVietnamPro_500Medium, BeVietnamPro_600SemiBold } from "@expo-google-fonts/be-vietnam-pro";
-import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque";
+import {
+  BeVietnamPro_400Regular,
+  BeVietnamPro_500Medium,
+  BeVietnamPro_600SemiBold,
+} from "@expo-google-fonts/be-vietnam-pro";
+import {
+  BricolageGrotesque_700Bold,
+  BricolageGrotesque_800ExtraBold,
+} from "@expo-google-fonts/bricolage-grotesque";
 import { PatrickHand_400Regular } from "@expo-google-fonts/patrick-hand";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
+
+import { AuthProvider } from "@/providers/auth-provider";
 
 // Giữ màn chờ cho tới khi font nạp xong, tránh chữ nháy từ font hệ thống sang font Fleazo.
 // Gọi ở ngoài component để chạy ngay khi app mở.
@@ -35,14 +44,25 @@ export default function RootLayout() {
   // Tắt thanh tiêu đề mặc định: mỗi màn Fleazo tự vẽ header theo Figma.
   // (tabs) là 4 tab dưới; dang-tin trượt từ dưới lên che cả thanh tab.
   // fullScreenModal (khác "modal"): không vuốt xuống để đóng được, tránh lỡ tay mất tin đang viết.
+  // AuthProvider bọc ngoài cùng: màn nào cũng đọc được trạng thái đăng nhập bằng useAuth()
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="dang-tin" options={{ presentation: "fullScreenModal" }} />
-      {/* Chi tiết tin: màn mới trượt từ phải sang, vuốt từ mép trái để quay lại (mặc định của Stack) */}
-      <Stack.Screen name="san-pham/[id]" />
-      {/* Xem ảnh: hiện dần lên, phủ kín màn */}
-      <Stack.Screen name="san-pham/[id]/anh" options={{ presentation: "fullScreenModal", animation: "fade" }} />
-    </Stack>
+    <AuthProvider>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="dang-tin"
+          options={{ presentation: "fullScreenModal" }}
+        />
+        {/* Chi tiết tin: màn mới trượt từ phải sang, vuốt từ mép trái để quay lại (mặc định của Stack) */}
+        <Stack.Screen name="san-pham/[id]" />
+        {/* Xem ảnh: hiện dần lên, phủ kín màn */}
+        <Stack.Screen
+          name="san-pham/[id]/anh"
+          options={{ presentation: "fullScreenModal", animation: "fade" }}
+        />
+        {/* Đăng nhập, đăng ký, xác thực: cả cụm trượt từ dưới lên, vuốt xuống để đóng ("Để sau") */}
+        <Stack.Screen name="(auth)" options={{ presentation: "modal" }} />
+      </Stack>
+    </AuthProvider>
   );
 }
