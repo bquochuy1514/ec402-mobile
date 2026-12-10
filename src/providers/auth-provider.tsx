@@ -11,6 +11,7 @@ type AuthContextValue = {
   isLoading: boolean; // đang kiểm tra token cũ lúc mở app
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  refreshUser: () => Promise<void>; // tải lại người dùng sau khi sửa hồ sơ, đổi ảnh
 };
 
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -68,8 +69,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  // Sửa hồ sơ xong: lấy lại người dùng từ backend để mọi màn đang dùng useAuth() thấy thông tin mới
+  const refreshUser = useCallback(async () => {
+    setUser(await getProfile());
+  }, []);
+
   // useMemo: chỉ tạo object mới khi user/isLoading đổi, tránh vẽ lại mọi màn đang dùng useAuth
-  const value = useMemo(() => ({ user, isLoading, signIn, signOut }), [user, isLoading, signIn, signOut]);
+  const value = useMemo(
+    () => ({ user, isLoading, signIn, signOut, refreshUser }),
+    [user, isLoading, signIn, signOut, refreshUser],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

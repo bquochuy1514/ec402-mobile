@@ -1,6 +1,5 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import type { Icon } from "phosphor-react-native";
 import { CaretRightIcon } from "phosphor-react-native/src/icons/CaretRight";
 import { CrownSimpleIcon } from "phosphor-react-native/src/icons/CrownSimple";
@@ -13,9 +12,9 @@ import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/app-text";
+import { openProfileEditor } from "@/components/listing-form/profile-gate-dialog";
 import { Button } from "@/components/ui/button";
 import { colors } from "@/constants/colors";
-import { WEB_URL } from "@/constants/links";
 import { shrinkStyle } from "@/constants/press";
 import { useApi } from "@/hooks/use-api";
 import { useAuth } from "@/hooks/use-auth";
@@ -76,8 +75,6 @@ function AccountContent({ user }: { user: User }) {
   const pendingCount = myProducts.data?.filter((p) => p.status === "PENDING").length ?? 0;
   const missing = missingProfileLabel(me);
 
-  // Sửa hồ sơ tạm mở trang cá nhân của web (màn 18 của app làm ở đợt 2)
-  const editProfile = () => WebBrowser.openBrowserAsync(`${WEB_URL}/ca-nhan`);
 
   return (
     <ScrollView
@@ -160,7 +157,7 @@ function AccountContent({ user }: { user: User }) {
           icon={PencilSimpleIcon}
           label="Sửa hồ sơ"
           badge={missing ? { text: missing, className: "bg-sunken" } : undefined}
-          onPress={editProfile}
+          onPress={() => openProfileEditor(me)}
         />
       </Section>
 

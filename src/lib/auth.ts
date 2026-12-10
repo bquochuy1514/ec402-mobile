@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import type { LocalImage } from "@/lib/products";
 
 // Người dùng đang đăng nhập (GET /users/profile). Chỉ khai báo các trường app đang dùng.
 export type User = {
@@ -14,6 +15,7 @@ export type User = {
   provinceName: string | null;
   wardCode: number | null;
   wardName: string | null;
+  addressDetail: string | null; // địa chỉ chi tiết, không hiện công khai
 };
 
 // Tên các ô nhập, khớp tên trường trong DTO của backend, để đọc lỗi theo từng ô
@@ -63,6 +65,53 @@ export async function logout() {
 // GET /users/profile: người dùng ứng với access token đang gắn
 export async function getProfile() {
   const { data } = await api.get<User>("/users/profile");
+  return data;
+}
+
+// Các ô của form Sửa hồ sơ, khớp UpdateProfileDto của backend
+export type ProfileField = "fullName" | "phone" | "universityId" | "provinceCode" | "wardCode" | "addressDetail";
+
+export type ProfileForm = {
+  fullName: string;
+  phone: string;
+  universityId?: number;
+  provinceCode?: number;
+  provinceName?: string;
+  wardCode?: number;
+  wardName?: string;
+  addressDetail: string;
+};
+
+// PUT /users/me: sửa hồ sơ. Mã và tên tỉnh/phường phải đi cùng nhau (backend kiểm tra).
+export async function updateProfile(form: ProfileForm) {
+  await api.put("/users/me", {
+    fullName: form.fullName.trim(),
+    phone: form.phone.trim(),
+    addressDetail: form.addressDetail.trim(),
+    ...(form.universityId && { universityId: form.universityId }),
+    ...(form.provinceCode && { provinceCode: form.provinceCode, provinceName: form.provinceName }),
+    ...(form.wardCode && { wardCode: form.wardCode, wardName: form.wardName }),
+  });
+}
+
+// PUT /users/me/avatar (multipart, ô "avatar"): tải ảnh đại diện mới lên Cloudinary, trả về địa chỉ ảnh
+export async function updateAvatar(image: LocalImage) {
+  const body = new FormData();
+  const type = image.mimeType ?? "image/jpeg";
+  const name = image.fileName ?? `avatar.${type.split("/")[1] ?? "jpg"}`;
+  // Giống appendImages ở products.ts: React Native nhận file dạng { uri, name, type }
+  body.append("avatar", { uri: image.uri, name, type } as unknown as Blob);
+  const { data } = await api.put<{ avatar: string }>("/users/me/avatar", body, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data.avatar;
+}
+
+export type University = { id: number; name: string };
+
+// GET /universities: khoảng 300 trường, đã sắp theo tên
+export async function getUniversities() {
+  const { data } = await api.get<University[]>("/universities");
   return data;
 }
 

@@ -1,5 +1,4 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { CaretRightIcon } from "phosphor-react-native/src/icons/CaretRight";
 import { PencilSimpleIcon } from "phosphor-react-native/src/icons/PencilSimple";
 import { TagIcon } from "phosphor-react-native/src/icons/Tag";
@@ -14,7 +13,7 @@ import { AiAssistCard } from "@/components/listing-form/ai-assist-card";
 import { AiAssistSheet } from "@/components/listing-form/ai-assist-sheet";
 import { ListPickerSheet, PickerSheetFrame } from "@/components/listing-form/picker-sheet";
 import { PhotoPicker } from "@/components/listing-form/photo-picker";
-import { isSellerProfileComplete, ProfileGateDialog } from "@/components/listing-form/profile-gate-dialog";
+import { isSellerProfileComplete, openProfileEditor, ProfileGateDialog } from "@/components/listing-form/profile-gate-dialog";
 import { SelectField } from "@/components/listing-form/select-field";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
@@ -24,7 +23,6 @@ import { SelectChip } from "@/components/ui/select-chip";
 import { TextField } from "@/components/ui/text-field";
 import { colors } from "@/constants/colors";
 import { shrinkStyle } from "@/constants/press";
-import { WEB_URL } from "@/constants/links";
 import { useApi } from "@/hooks/use-api";
 import { parseApiError } from "@/lib/api";
 import { getProfile } from "@/lib/auth";
@@ -85,6 +83,7 @@ export default function PostScreen() {
   // Quay lại form (ví dụ vừa mua gói xong): tải lại gói để dòng gói và số ảnh tối đa cập nhật
   const firstFocus = useRef(true);
   const { reload: reloadMembership } = membership;
+  const { reload: reloadProfile } = profile;
   useFocusEffect(
     useCallback(() => {
       if (firstFocus.current) {
@@ -92,7 +91,8 @@ export default function PostScreen() {
         return;
       }
       reloadMembership({ silent: true });
-    }, [reloadMembership]),
+      reloadProfile({ silent: true }); // vừa sửa hồ sơ xong thì hộp 13 biết hồ sơ đã đủ
+    }, [reloadMembership, reloadProfile]),
   );
   const openMembership = () => router.push({ pathname: "/goi-thanh-vien", params: { from: "dang-tin" } });
 
@@ -146,10 +146,11 @@ export default function PostScreen() {
   };
 
   // Mở trang hồ sơ trên web Fleazo (app chưa có màn Sửa hồ sơ). Trình duyệt đóng lại thì tải lại hồ sơ.
+  // "Hoàn thiện hồ sơ": mở màn Sửa hồ sơ; quay lại form thì hồ sơ tự tải lại (useFocusEffect ở trên)
   const completeProfile = async () => {
+    if (!user) return;
     setGateDismissed(true);
-    await WebBrowser.openBrowserAsync(`${WEB_URL}/ca-nhan`);
-    profile.reload({ silent: true });
+    await openProfileEditor(user);
   };
 
   const submit = async () => {

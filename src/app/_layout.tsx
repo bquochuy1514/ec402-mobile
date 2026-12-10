@@ -75,6 +75,7 @@ export default function RootLayout() {
         <Stack.Screen name="bo-loc" options={{ presentation: "transparentModal", animation: "fade" }} />
         <Stack.Screen name="chon-danh-muc" options={{ presentation: "modal" }} />
         <Stack.Screen name="tin-cua-toi" />
+        <Stack.Screen name="sua-ho-so" />
         <Stack.Screen name="goi-thanh-vien" />
         {/* Màn kết quả thanh toán: tắt vuốt lùi để không lỡ tay quay lại màn chọn gói khi đang xác nhận */}
         <Stack.Screen name="goi-thanh-vien/ket-qua" options={{ gestureEnabled: false }} />

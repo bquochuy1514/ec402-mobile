@@ -1,4 +1,4 @@
-import type { LoginField, RegisterField } from "@/lib/auth";
+import type { LoginField, ProfileField, ProfileForm, RegisterField } from "@/lib/auth";
 
 // Kiểm tra form ngay trên máy trước khi gửi: báo lỗi tức thì, khỏi chờ mạng.
 // Câu báo lỗi chép đúng từ DTO của backend để hai bên nói giống nhau. Backend vẫn kiểm tra lại.
@@ -72,4 +72,19 @@ export function validateListing(draft: ListingDraft) {
   if (!draft.provinceCode) errors.provinceCode = "Tỉnh/thành phố không được để trống";
   if (!draft.wardCode) errors.wardCode = "Phường/xã không được để trống";
   return errors;
+}
+
+// Số điện thoại Việt Nam: đúng 10 số, bắt đầu bằng 0. Backend chưa kiểm tra định dạng nên app tự kiểm tra.
+const PHONE_PATTERN = /^0\d{9}$/;
+
+export function validateProfile(form: ProfileForm) {
+  return onlyErrors<ProfileField>({
+    fullName: form.fullName.trim() ? undefined : "Họ tên không được để trống",
+    phone: !form.phone.trim()
+      ? "Số điện thoại không được để trống"
+      : PHONE_PATTERN.test(form.phone.trim())
+        ? undefined
+        : "Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0",
+    wardCode: form.provinceCode && !form.wardCode ? "Phường/xã không được để trống" : undefined,
+  });
 }

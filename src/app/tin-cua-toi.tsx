@@ -1,5 +1,4 @@
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { CaretLeftIcon } from "phosphor-react-native/src/icons/CaretLeft";
 import { StorefrontIcon } from "phosphor-react-native/src/icons/Storefront";
 import { TagIcon } from "phosphor-react-native/src/icons/Tag";
@@ -9,15 +8,16 @@ import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, ScrollVi
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Dialog } from "@/components/layout/dialog";
+import { openProfileEditor } from "@/components/listing-form/profile-gate-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { MyListingCard, type MyListingAction } from "@/components/my-listings/my-listing-card";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { colors } from "@/constants/colors";
-import { WEB_URL } from "@/constants/links";
 import { shrinkStyle } from "@/constants/press";
 import { useApi } from "@/hooks/use-api";
+import { useAuth } from "@/hooks/use-auth";
 import { useReloadOnFocus } from "@/hooks/use-reload-on-focus";
 import { parseApiError } from "@/lib/api";
 import { getMyMembership } from "@/lib/membership";
@@ -32,6 +32,7 @@ type Confirm = { kind: "sold" | "cancel"; product: MyProduct } | null;
 
 // Màn Tin của tôi (20, trống: 30b). Tải một lần tối đa 100 tin rồi đếm, lọc theo trạng thái ngay trên máy.
 export default function MyListingsScreen() {
+  const { user } = useAuth();
   const products = useApi(getMyProducts);
   const membership = useApi(getMyMembership);
   const [filter, setFilter] = useState<Filter>("ALL");
@@ -79,7 +80,7 @@ export default function MyListingsScreen() {
       } else if (parsed.errorCode === "INCOMPLETE_SELLER_PROFILE") {
         Alert.alert("Chưa gửi duyệt được", parsed.message, [
           { text: "Để sau", style: "cancel" },
-          { text: "Hoàn thiện hồ sơ", onPress: () => WebBrowser.openBrowserAsync(`${WEB_URL}/ca-nhan`) },
+          { text: "Hoàn thiện hồ sơ", onPress: () => user && openProfileEditor(user) },
         ]);
       } else {
         Alert.alert("Có lỗi xảy ra", parsed.message);

@@ -733,3 +733,20 @@ Màn `src/app/goi-thanh-vien.tsx` (24) và `src/app/goi-thanh-vien/ket-qua.tsx` 
 - Chỉ thẻ Đang bán bấm được (mở chi tiết tin), vì backend chỉ cho xem chi tiết tin đang hiển thị.
 - Đăng tin xong, form hỏi "Xem ở Tin của tôi" hay "Đóng". Nếu form được mở từ Tin của tôi (tham số `from=tin-cua-toi`) thì chỉ quay lại.
 - Nút Sửa và Lưu nháp làm ở đợt 2.
+
+## 20. Sửa hồ sơ (màn 18)
+
+File `src/app/sua-ho-so.tsx`. Mở từ dòng "Sửa hồ sơ" ở tab Tài khoản, nút "Hoàn thiện hồ sơ" ở hộp 13 (form Đăng tin) và khi Gửi duyệt tin nháp bị báo hồ sơ thiếu. Hàm mở dùng chung: `openProfileEditor(user)` trong `src/components/listing-form/profile-gate-dialog.tsx`. Riêng khi hồ sơ **chỉ còn thiếu mật khẩu** (tài khoản Google) thì tạm mở trang web, tới khi có màn 19 Đặt mật khẩu.
+
+**API (có sẵn ở backend, không phải sửa):**
+- `PUT /users/me`: họ tên, SĐT, trường (`universityId`), tỉnh/phường (mã và tên phải đi cùng nhau), địa chỉ chi tiết.
+- `PUT /users/me/avatar`: gửi ảnh dạng multipart (ô `avatar`), backend tải lên Cloudinary rồi trả về địa chỉ ảnh.
+- `GET /universities`: khoảng 300 trường.
+
+**Ảnh đại diện:** bấm avatar → hộp chọn "Chụp ảnh / Chọn từ thư viện" (`Alert.alert` nhiều nút) → `expo-image-picker` với `allowsEditing` + `aspect: [1, 1]` (khung cắt vuông của iOS) → **tải lên ngay**, không chờ bấm Lưu (giống web). Trong lúc tải hiện ảnh vừa chọn kèm vòng xoay.
+
+**Form:** `useState` giữ cả form trong một object, giá trị ban đầu lấy từ hồ sơ. Bấm "Lưu thay đổi" thì kiểm tra trên máy trước (`validateProfile` trong `src/lib/validation.ts`). Backend chưa kiểm tra định dạng SĐT nên app tự kiểm tra: đúng 10 số, bắt đầu bằng 0. Email chỉ để xem (khóa). Trường, tỉnh, phường chọn bằng khung có ô tìm của form Đăng tin (`ListPickerSheet`); đổi tỉnh thì xóa phường.
+
+**Lưu xong:** gọi `refreshUser()` mới thêm vào `AuthProvider` (lấy lại người dùng từ backend), nên mọi màn đang dùng `useAuth()` thấy thông tin mới ngay. Giống gọi lại `setUser` trong Context bên web.
+
+**Rời màn khi chưa lưu:** so form hiện tại với giá trị ban đầu (`dirty`). Còn thay đổi thì nút ← hỏi "Bỏ thay đổi?" (`Dialog`), và **tắt vuốt lùi** bằng `<Stack.Screen options={{ gestureEnabled: !dirty }} />` đặt ngay trong màn: Expo Router cho một màn tự đổi tùy chọn của chính nó trong lúc chạy.

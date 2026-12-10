@@ -5,14 +5,26 @@ import { LockKeyIcon } from "phosphor-react-native/src/icons/LockKey";
 import { MapPinIcon } from "phosphor-react-native/src/icons/MapPin";
 import { PhoneIcon } from "phosphor-react-native/src/icons/Phone";
 import { StorefrontIcon } from "phosphor-react-native/src/icons/Storefront";
+import { router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { View } from "react-native";
 
 import { Dialog } from "@/components/layout/dialog";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { colors } from "@/constants/colors";
+import { WEB_URL } from "@/constants/links";
 import type { User } from "@/lib/auth";
 import { shortProvinceName, shortWardName } from "@/lib/format";
+
+// Mở chỗ sửa hồ sơ người bán: màn Sửa hồ sơ (18) của app.
+// Riêng khi chỉ còn thiếu mật khẩu (tài khoản Google) thì tạm mở trang cá nhân của web, tới khi có màn 19 Đặt mật khẩu.
+export async function openProfileEditor(user: User) {
+  const onlyPasswordMissing =
+    !!user.phone && user.provinceCode !== null && user.wardCode !== null && !user.hasPassword;
+  if (onlyPasswordMissing) await WebBrowser.openBrowserAsync(`${WEB_URL}/ca-nhan`);
+  else router.push("/sua-ho-so");
+}
 
 // Khớp điều kiện đăng tin của backend (assertSellerProfileComplete): có số điện thoại, khu vực, mật khẩu
 export function isSellerProfileComplete(user: User) {

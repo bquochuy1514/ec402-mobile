@@ -9,12 +9,13 @@ type SelectFieldProps = {
   value?: string; // chữ của lựa chọn hiện tại; trống thì hiện placeholder
   placeholder: string;
   error?: string;
+  helper?: string; // gợi ý dưới ô khi không có lỗi
   onPress: () => void;
 };
 
 // Ô chọn (component "Input" có mũi tên › trong Figma): trông như ô nhập, bấm thì mở khung chọn.
 // Dùng cho Danh mục, Tỉnh/Thành phố, Phường/Xã. Giống <select> bên web nhưng tự vẽ danh sách.
-export function SelectField({ label, value, placeholder, error, onPress }: SelectFieldProps) {
+export function SelectField({ label, value, placeholder, error, helper, onPress }: SelectFieldProps) {
   return (
     <View className="gap-1">
       <AppText variant="label-s">{label}</AppText>
@@ -32,10 +33,16 @@ export function SelectField({ label, value, placeholder, error, onPress }: Selec
           </View>
         )}
       </Pressable>
-      {error && (
+      {error ? (
         <AppText variant="body-s" className="text-danger">
           {error}
         </AppText>
+      ) : (
+        helper && (
+          <AppText variant="body-s" className="text-secondary">
+            {helper}
+          </AppText>
+        )
       )}
     </View>
   );
