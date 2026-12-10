@@ -114,8 +114,9 @@ export async function getSavedProducts() {
   return data;
 }
 
-// Ảnh vừa chọn/chụp trên máy, chưa tải lên (expo-image-picker trả về)
-export type LocalImage = { uri: string; mimeType?: string | null; fileName?: string | null };
+// Ảnh trong form Đăng tin/Sửa tin. Ảnh vừa chọn/chụp trên máy (expo-image-picker trả về) thì chưa có id;
+// khi sửa tin, ảnh đã có trên server mang id của nó và uri là địa chỉ ảnh.
+export type LocalImage = { uri: string; mimeType?: string | null; fileName?: string | null; id?: number };
 
 export type ProductForm = {
   title: string;
@@ -150,11 +151,55 @@ export async function createProduct(form: ProductForm, images: LocalImage[]) {
 // Gắn ảnh trên máy vào FormData dưới tên "images" (backend: FilesInterceptor('images'))
 function appendImages(body: FormData, images: LocalImage[]) {
   images.forEach((image, index) => {
+    if (image.id) return; // ảnh đã có trên server, không gửi lại
     const type = image.mimeType ?? "image/jpeg";
     const name = image.fileName ?? `anh-${index + 1}.${type.split("/")[1] ?? "jpg"}`;
     // `as unknown as Blob`: kiểu FormData của TypeScript chỉ biết Blob, React Native nhận thêm dạng { uri, name, type }
     body.append("images", { uri: image.uri, name, type } as unknown as Blob);
   });
+}
+
+// POST /products/draft: lưu nháp. Backend vẫn bắt đủ các ô như khi gửi duyệt, chỉ ảnh là được để trống.
+// Nháp không tính vào số chỗ đăng tin của gói.
+export async function createDraft(form: ProductForm, images: LocalImage[]) {
+  const body = new FormData();
+  Object.entries(form).forEach(([key, value]) => {
+    if (value !== undefined && value !== "") body.append(key, String(value));
+  });
+  appendImages(body, images);
+  const { data } = await api.post<Product>("/products/draft", body, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+}
+
+// PATCH /products/:id: sửa tin. Tin Đang bán thì backend cất thành bản sửa chờ duyệt (người mua vẫn thấy bản cũ);
+// Nháp, Chờ duyệt thì đổi luôn.
+// Ảnh: gửi ảnh mới dạng file, kèm 2 chỉ dẫn dạng chuỗi JSON cho backend:
+// - deleteImageIds: id các ảnh cũ bị xóa, ví dụ "[3,5]"
+// - imagesOrder: thứ tự cuối cùng, trộn ảnh cũ (theo id) và ảnh mới (theo thứ tự file gửi lên),
+//   ví dụ '[{"type":"existing","id":12},{"type":"new","fileIndex":0}]'
+export async function updateProduct(id: number, form: ProductForm, images: LocalImage[], originalImageIds: number[]) {
+  const body = new FormData();
+  Object.entries(form).forEach(([key, value]) => {
+    // addressDetail gửi cả chuỗi rỗng để xóa được địa chỉ chi tiết cũ
+    if (value !== undefined) body.append(key, String(value));
+  });
+
+  const keptIds = images.filter((image) => image.id).map((image) => image.id!);
+  const deleteImageIds = originalImageIds.filter((imageId) => !keptIds.includes(imageId));
+  let fileIndex = 0;
+  const imagesOrder = images.map((image) =>
+    image.id ? { type: "existing", id: image.id } : { type: "new", fileIndex: fileIndex++ },
+  );
+  body.append("deleteImageIds", JSON.stringify(deleteImageIds));
+  body.append("imagesOrder", JSON.stringify(imagesOrder));
+  appendImages(body, images);
+
+  const { data } = await api.patch<Product>(`/products/${id}`, body, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
 }
 
 // Trợ lý AI chỉ xem tối đa 3 ảnh đầu (backend: MAX_IMAGES_FOR_AI_SUGGEST)
@@ -191,6 +236,12 @@ export const STATUS_LABELS: Record<ProductStatus, string> = {
 
 export type MyProduct = Product & {
   status: ProductStatus;
+  // Các trường còn lại của tin, dùng để điền sẵn form Sửa tin
+  description: string;
+  categoryId: number;
+  provinceCode: number;
+  wardCode: number;
+  addressDetail: string | null;
   saveCount: number;
   expiresAt: string | null; // hạn hiển thị (chỉ có khi đã được duyệt)
   rejectedReason: string | null;
@@ -203,6 +254,14 @@ export type MyProduct = Product & {
 export async function getMyProducts() {
   const { data } = await api.get<Paginated<MyProduct>>("/products/me", { params: { limit: 100 } });
   return data.data;
+}
+
+// Một tin của mình để sửa: lấy từ GET /products/me rồi tìm theo id (backend không có API riêng;
+// GET /products/:id chỉ trả tin Đang bán). Tin đang có bản sửa chờ duyệt thì đây là bản đang hiển thị.
+export async function getMyProduct(id: number) {
+  const product = (await getMyProducts()).find((p) => p.id === id);
+  if (!product) throw new Error("Không tìm thấy tin này trong Tin của tôi.");
+  return product;
 }
 
 // PATCH /products/:id/status: người bán đổi trạng thái. Backend chỉ cho:

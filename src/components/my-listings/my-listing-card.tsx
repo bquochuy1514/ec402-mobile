@@ -20,7 +20,7 @@ const BADGE_TONES: Record<ProductStatus, { box: string; text: string }> = {
   BANNED: { box: "bg-danger", text: "text-on-danger" },
 };
 
-export type MyListingAction = "sold" | "cancel" | "submit" | "repost";
+export type MyListingAction = "sold" | "cancel" | "edit" | "submit" | "repost";
 
 type MyListingCardProps = {
   product: MyProduct;
@@ -30,7 +30,6 @@ type MyListingCardProps = {
 };
 
 // Thẻ một tin ở màn Tin của tôi (20): ảnh, nhãn trạng thái, giá + dòng phụ, khung báo (nếu có), nút theo trạng thái.
-// Nút Sửa làm ở đợt 2 cùng màn Sửa tin.
 export function MyListingCard({ product, onAction, onOpen, busy }: MyListingCardProps) {
   const image = coverImage(product);
   const tone = BADGE_TONES[product.status];
@@ -113,9 +112,9 @@ export function MyListingCard({ product, onAction, onOpen, busy }: MyListingCard
 
 // Nút theo trạng thái. Đúng đường đổi trạng thái backend cho phép (tin bị từ chối không hủy được).
 const ACTIONS: Record<ProductStatus, MyListingAction[]> = {
-  ACTIVE: ["cancel", "sold"],
-  PENDING: ["cancel"],
-  DRAFT: ["cancel", "submit"],
+  ACTIVE: ["cancel", "edit", "sold"],
+  PENDING: ["cancel", "edit"],
+  DRAFT: ["cancel", "edit", "submit"],
   REJECTED: ["repost"],
   SOLD: [],
   EXPIRED: [],
@@ -125,6 +124,7 @@ const ACTIONS: Record<ProductStatus, MyListingAction[]> = {
 
 const ACTION_STYLES: Record<MyListingAction, { label: string; box: string; text: string }> = {
   cancel: { label: "Hủy tin", box: "border-thin border-danger", text: "text-danger" },
+  edit: { label: "Sửa", box: "border-thin border-strong bg-page", text: "text-primary" },
   sold: { label: "Đánh dấu đã bán", box: "border-thin border-strong bg-primary", text: "text-on-primary" },
   submit: { label: "Gửi duyệt", box: "border-thin border-strong bg-primary", text: "text-on-primary" },
   repost: { label: "Đăng tin mới", box: "border-thin border-strong bg-primary", text: "text-on-primary" },

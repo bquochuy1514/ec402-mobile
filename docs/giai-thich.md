@@ -732,7 +732,7 @@ Màn `src/app/goi-thanh-vien.tsx` (24) và `src/app/goi-thanh-vien/ket-qua.tsx` 
 - Hủy tin và Đánh dấu đã bán không hoàn tác được nên hỏi lại bằng hộp 29a/29b (`Dialog`). Gửi duyệt bị chặn (hết chỗ, hồ sơ thiếu) thì hiện câu lỗi của backend kèm nút "Nâng cấp gói" hoặc "Hoàn thiện hồ sơ".
 - Chỉ thẻ Đang bán bấm được (mở chi tiết tin), vì backend chỉ cho xem chi tiết tin đang hiển thị.
 - Đăng tin xong, form hỏi "Xem ở Tin của tôi" hay "Đóng". Nếu form được mở từ Tin của tôi (tham số `from=tin-cua-toi`) thì chỉ quay lại.
-- Nút Sửa và Lưu nháp làm ở đợt 2.
+- Nút Sửa và Lưu nháp: xem mục 22.
 
 ## 20. Sửa hồ sơ (màn 18)
 
@@ -764,3 +764,30 @@ Mở từ dòng "Đổi mật khẩu" (hoặc "Đặt mật khẩu") ở tab Tà
 **Xong:** báo "Đã đổi mật khẩu" rồi quay về, **vẫn giữ đăng nhập** (backend không thu hồi phiên, giống web).
 
 **"Quên mật khẩu?"** mở lại luồng quên mật khẩu 3 bước có sẵn (cụm `(auth)`, dạng modal), email điền sẵn. Bước cuối (`quen-mat-khau/mat-khau-moi.tsx`) giờ kiểm tra: đang đăng nhập thì không về màn Đăng nhập nữa, mà báo rồi gỡ **2 lớp** ở Stack gốc (cả cụm modal lẫn màn Đổi mật khẩu bên dưới) bằng `navigation.getParent()?.dispatch({ type: "POP", payload: { count: 2 } })`. `getParent()` là Stack gốc vì màn này nằm trong Stack riêng của cụm `(auth)`. Giống `history.go(-2)` bên web, nhưng đi theo ngăn xếp màn của app.
+
+## 22. Sửa tin (màn 26) và Lưu nháp
+
+**Một form cho cả Đăng tin và Sửa tin** (`src/app/dang-tin.tsx`). Màn đọc tham số `id`:
+- Không có `id` → đăng tin mới (như cũ).
+- Có `id` → `EditLoader` tải tin trước (`getMyProduct`: lấy `GET /products/me` rồi tìm theo id, vì `GET /products/:id` chỉ trả tin Đang bán), có dữ liệu rồi mới dựng `ListingForm editing={tin}`. Phải chờ dữ liệu vì `useState(giá trị ban đầu)` chỉ đọc giá trị ban đầu **một lần** lúc component dựng lên, giống React web.
+
+Mở Sửa tin từ nút **Sửa** trên thẻ ở Tin của tôi (tin Đang bán, Chờ duyệt, Nháp).
+
+**Khác nhau theo trạng thái tin:**
+
+| Trạng thái | Khung báo đầu form | Nút | Backend |
+|---|---|---|---|
+| Đang bán | "Tin đang hiển thị. Sửa xong cần duyệt lại…" | Gửi duyệt thay đổi | cất thành bản sửa chờ duyệt, người mua vẫn thấy bản cũ |
+| Chờ duyệt | "Tin đang chờ duyệt…" | Lưu thay đổi | đổi luôn |
+| Nháp | không | Gửi duyệt + Lưu nháp | đổi luôn; Gửi duyệt gọi thêm `PATCH /products/:id/status` → `PENDING` |
+
+Tin Đang bán đã có bản sửa chờ duyệt: backend không trả nội dung bản đó, nên form bắt đầu từ bản đang hiển thị và khung báo ghi thêm "Bản sửa trước đang chờ duyệt sẽ được thay bằng bản này."
+
+**Ảnh cũ và ảnh mới chung một hàng:** mỗi ảnh là `LocalImage`; ảnh đã có trên server mang thêm `id`. Khi gửi `PATCH /products/:id` (multipart), app tính:
+- `deleteImageIds`: id các ảnh cũ đã bấm ✕.
+- `imagesOrder`: thứ tự cuối cùng, ví dụ `[{"type":"existing","id":12},{"type":"new","fileIndex":0}]` (ảnh mới đánh số theo thứ tự file gửi lên).
+- Chỉ ảnh mới (không có `id`) được gửi kèm dạng file.
+
+**Đã sửa gì chưa:** gom mọi ô vào một chuỗi `JSON.stringify([...])`, so với chuỗi lúc mở form. Khác thì bấm ✕ hỏi "Bỏ thay đổi?"; giống mà bấm Gửi duyệt thay đổi thì báo "Bạn chưa thay đổi gì."
+
+**Lưu nháp** (`POST /products/draft`): backend vẫn bắt đủ các ô như khi gửi duyệt, chỉ ảnh được để trống. Đăng tin mới mà bấm ✕ khi form có nội dung → hộp 29c đúng Figma: **Lưu nháp** (nút thường, an toàn) / **Bỏ tin** (chữ đỏ). Thiếu ô thì đóng hộp, báo đỏ dưới ô kèm câu "Nháp cần đủ thông tin, chỉ ảnh là để sau được". Nháp không tính vào số chỗ đăng tin và không cần hồ sơ người bán đủ (chỉ khi Gửi duyệt mới cần).

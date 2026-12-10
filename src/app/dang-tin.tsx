@@ -1,10 +1,11 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { CaretRightIcon } from "phosphor-react-native/src/icons/CaretRight";
+import { ClockIcon } from "phosphor-react-native/src/icons/Clock";
 import { PencilSimpleIcon } from "phosphor-react-native/src/icons/PencilSimple";
 import { TagIcon } from "phosphor-react-native/src/icons/Tag";
 import { XIcon } from "phosphor-react-native/src/icons/X";
 import { useCallback, useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CategoryBrowser } from "@/components/categories/category-browser";
@@ -33,9 +34,14 @@ import { getMyMembership } from "@/lib/membership";
 import {
   CONDITION_HINTS,
   CONDITION_LABELS,
+  createDraft,
   createProduct,
+  getMyProduct,
+  updateProduct,
+  updateProductStatus,
   type ListingSuggestion,
   type LocalImage,
+  type MyProduct,
   type ProductCondition,
   type ProductFormField,
 } from "@/lib/products";
@@ -44,43 +50,88 @@ import { validateListing } from "@/lib/validation";
 type Place = { code: number; name: string };
 type Sheet = "category" | "province" | "ward" | null;
 
-// Màn Đăng tin (11b), mở bằng nút + giữa thanh tab (chỉ khi đã đăng nhập). Nằm ngoài (tabs) nên che thanh tab.
-// Gồm: ảnh, trợ lý AI (12a/b), thông tin món đồ, chỗ hẹn gặp, Gửi duyệt, hộp hồ sơ thiếu (13),
-// hỏi trước khi bỏ tin đang viết (29c). Lưu nháp làm cùng màn Tin của tôi.
+// Màn Đăng tin (11b) và Sửa tin (26), cùng một form.
+// - Không có tham số id: đăng tin mới, mở bằng nút + giữa thanh tab (chỉ khi đã đăng nhập).
+// - Có id: sửa tin của mình (mở từ nút Sửa ở màn Tin của tôi), form điền sẵn nội dung tin.
+// Nằm ngoài (tabs) nên che thanh tab.
 export default function PostScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  if (!id) return <ListingForm />;
+  return <EditLoader id={Number(id)} />;
+}
+
+// Sửa tin: tải tin trước, có dữ liệu rồi mới dựng form (để useState lấy được giá trị ban đầu)
+function EditLoader({ id }: { id: number }) {
+  // useCallback: hàm truyền vào useApi phải cố định (xem src/hooks/use-api.ts)
+  const fetcher = useCallback(() => getMyProduct(id), [id]);
+  const product = useApi(fetcher);
+
+  if (product.data) return <ListingForm editing={product.data} />;
+  return (
+    <SafeAreaView edges={["top"]} className="flex-1 bg-page">
+      <View className="flex-row items-center gap-3 px-4 pb-2 pt-2">
+        <IconButton icon={XIcon} label="Đóng" onPress={() => router.back()} />
+        <AppText variant="heading-m">Sửa tin</AppText>
+      </View>
+      {product.error ? (
+        <View className="items-center gap-3 px-4 pt-10">
+          <AppText className="text-center text-secondary">{product.error}</AppText>
+          <Button label="Thử lại" variant="secondary" onPress={() => product.reload()} />
+        </View>
+      ) : (
+        <ActivityIndicator className="mt-10" color={colors.textPrimary} />
+      )}
+    </SafeAreaView>
+  );
+}
+
+// Giá trị ban đầu của các ô khi sửa tin
+function initialImages(product?: MyProduct): LocalImage[] {
+  if (!product) return [];
+  return [...product.images].sort((a, b) => a.order - b.order).map((img) => ({ uri: img.url, id: img.id }));
+}
+
+function ListingForm({ editing }: { editing?: MyProduct }) {
   // from = "tin-cua-toi": mở từ màn Tin của tôi, đăng xong chỉ cần quay lại màn đó
   const { from } = useLocalSearchParams<{ from?: string }>();
   const insets = useSafeAreaInsets();
+  const status = editing?.status; // undefined = đăng tin mới
 
   // Dữ liệu cần khi mở màn. Hồ sơ lấy mới từ backend (không dùng bản trong useAuth)
-  // vì người dùng có thể vừa sửa hồ sơ bên web.
+  // vì người dùng có thể vừa sửa hồ sơ.
   const profile = useApi(getProfile);
   const membership = useApi(getMyMembership);
   const categories = useApi(getCategories);
   const provinces = useApi(getProvinces);
 
-  // Các ô của form: mỗi ô một useState, giống form React bên web
-  const [images, setImages] = useState<LocalImage[]>([]);
-  const [title, setTitle] = useState("");
-  const [categoryId, setCategoryId] = useState<number>();
-  const [condition, setCondition] = useState<ProductCondition>();
-  const [price, setPrice] = useState(""); // dạng hiển thị "45.000"
-  const [description, setDescription] = useState("");
-  // undefined = chưa tự chọn → dùng tỉnh trong hồ sơ người bán
-  const [pickedProvince, setPickedProvince] = useState<Place>();
-  const [ward, setWard] = useState<Place>();
-  const [addressDetail, setAddressDetail] = useState("");
+  // Các ô của form: mỗi ô một useState, giống form React bên web. Sửa tin thì điền sẵn nội dung tin.
+  const [images, setImages] = useState<LocalImage[]>(() => initialImages(editing));
+  const [title, setTitle] = useState(editing?.title ?? "");
+  const [categoryId, setCategoryId] = useState<number | undefined>(editing?.categoryId);
+  const [condition, setCondition] = useState<ProductCondition | undefined>(editing?.condition);
+  // dạng hiển thị "45.000" (giá backend trả về dạng chuỗi, ví dụ "45000")
+  const [price, setPrice] = useState(editing ? formatPriceInput(String(Math.round(Number(editing.price)))) : "");
+  const [description, setDescription] = useState(editing?.description ?? "");
+  // undefined = chưa tự chọn → dùng tỉnh trong hồ sơ người bán (chỉ khi đăng tin mới)
+  const [pickedProvince, setPickedProvince] = useState<Place | undefined>(
+    editing ? { code: editing.provinceCode, name: editing.provinceName } : undefined,
+  );
+  const [ward, setWard] = useState<Place | undefined>(
+    editing ? { code: editing.wardCode, name: editing.wardName } : undefined,
+  );
+  const [addressDetail, setAddressDetail] = useState(editing?.addressDetail ?? "");
 
   const [sheet, setSheet] = useState<Sheet>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
-  const [gateDismissed, setGateDismissed] = useState(false);
+  // Hộp hồ sơ thiếu (13) chỉ tự hiện khi đăng tin mới; sửa tin thì chỉ hiện khi gửi duyệt nháp
+  const [gateDismissed, setGateDismissed] = useState(!!editing);
   const [errors, setErrors] = useState<Partial<Record<ProductFormField, string>>>({});
   const [formMessage, setFormMessage] = useState<string>();
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = useState<"submit" | "draft" | null>(null); // nút nào đang gửi
   const [limitReached, setLimitReached] = useState(false); // hết chỗ đăng tin của gói → hiện nút Nâng cấp gói
 
-  // Quay lại form (ví dụ vừa mua gói xong): tải lại gói để dòng gói và số ảnh tối đa cập nhật
+  // Quay lại form (ví dụ vừa mua gói, sửa hồ sơ xong): tải lại gói và hồ sơ
   const firstFocus = useRef(true);
   const { reload: reloadMembership } = membership;
   const { reload: reloadProfile } = profile;
@@ -109,17 +160,33 @@ export default function PostScreen() {
   // Gõ lại vào ô nào thì xóa lỗi của ô đó
   const clearError = (field: ProductFormField) => setErrors((e) => ({ ...e, [field]: undefined }));
 
-  // Form đã có gì chưa: có thì bấm ✕ phải hỏi trước, trống thì đóng luôn
-  const hasContent =
-    images.length > 0 ||
-    !!title.trim() ||
-    !!categoryId ||
-    !!condition ||
-    !!price ||
-    !!description.trim() ||
-    !!pickedProvince ||
-    !!ward ||
-    !!addressDetail.trim();
+  // Ảnh chụp nhanh nội dung form, để biết khi sửa tin đã thay đổi gì chưa
+  const snapshot = JSON.stringify([
+    images.map((image) => image.id ?? image.uri),
+    title,
+    categoryId,
+    condition,
+    price,
+    description,
+    province?.code,
+    ward?.code,
+    addressDetail,
+  ]);
+  const [initialSnapshot] = useState(snapshot);
+  const changed = snapshot !== initialSnapshot;
+
+  // Đăng tin mới: form đã có gì chưa (có thì bấm ✕ phải hỏi). Sửa tin: đã sửa gì chưa.
+  const hasContent = editing
+    ? changed
+    : images.length > 0 ||
+      !!title.trim() ||
+      !!categoryId ||
+      !!condition ||
+      !!price ||
+      !!description.trim() ||
+      !!pickedProvince ||
+      !!ward ||
+      !!addressDetail.trim();
   const close = () => (hasContent ? setDiscardOpen(true) : router.back());
 
   // Trợ lý AI cần ảnh để xem: chưa có ảnh thì báo ngay dưới mục ảnh, không gọi AI
@@ -145,7 +212,6 @@ export default function PostScreen() {
     setAiOpen(false);
   };
 
-  // Mở trang hồ sơ trên web Fleazo (app chưa có màn Sửa hồ sơ). Trình duyệt đóng lại thì tải lại hồ sơ.
   // "Hoàn thiện hồ sơ": mở màn Sửa hồ sơ; quay lại form thì hồ sơ tự tải lại (useFocusEffect ở trên)
   const completeProfile = () => {
     if (!user) return;
@@ -153,11 +219,10 @@ export default function PostScreen() {
     openProfileEditor(user);
   };
 
-  const submit = async () => {
-    setFormMessage(undefined);
-    setLimitReached(false);
+  // Kiểm tra form trên máy. Lưu nháp thì bỏ qua ảnh (backend cho nháp chưa có ảnh).
+  const validate = (forDraft: boolean) => {
     const found = validateListing({
-      imageCount: images.length,
+      imageCount: forDraft ? 1 : images.length,
       title,
       categoryId,
       condition,
@@ -167,73 +232,139 @@ export default function PostScreen() {
       wardCode: ward?.code,
     });
     setErrors(found);
-    if (Object.keys(found).length > 0) {
-      setFormMessage("Còn vài ô chưa điền, kéo lên xem các ô báo đỏ nha.");
+    if (Object.keys(found).length === 0) return true;
+    setFormMessage(
+      forDraft
+        ? "Nháp cần đủ thông tin, chỉ ảnh là để sau được. Kéo lên xem các ô báo đỏ nha."
+        : "Còn vài ô chưa điền, kéo lên xem các ô báo đỏ nha.",
+    );
+    return false;
+  };
+
+  // Nội dung form gửi lên backend (gọi sau khi validate đã qua)
+  const formValues = () => ({
+    title: title.trim(),
+    description: description.trim(),
+    price: Number(price.replace(/\D/g, "")),
+    condition: condition!,
+    categoryId: categoryId!,
+    provinceCode: province!.code,
+    provinceName: province!.name,
+    wardCode: ward!.code,
+    wardName: ward!.name,
+    addressDetail: addressDetail.trim(),
+  });
+
+  // Lỗi từ backend: hồ sơ thiếu → hộp 13; lỗi theo ô → báo đỏ dưới ô; còn lại (hết chỗ, lỗi mạng) → dòng báo chung
+  const showError = (err: unknown) => {
+    const parsed = parseApiError<ProductFormField>(err);
+    if (parsed.errorCode === "INCOMPLETE_SELLER_PROFILE") {
+      setGateDismissed(false);
+      profile.reload({ silent: true });
+    } else if (parsed.errors) {
+      setErrors(parsed.errors);
+      setFormMessage("Còn vài ô chưa hợp lệ, kéo lên xem các ô báo đỏ nha.");
+    } else {
+      setFormMessage(parsed.message);
+      setLimitReached(parsed.errorCode === "LISTING_LIMIT_REACHED");
+    }
+  };
+
+  // Báo xong việc rồi đóng form. Mở từ chỗ khác Tin của tôi thì hỏi có muốn xem ở Tin của tôi không.
+  const finish = (alertTitle: string, message?: string) => {
+    if (editing || from === "tin-cua-toi") {
+      Alert.alert(alertTitle, message, [{ text: "OK", onPress: () => router.back() }]);
       return;
     }
-    if (!profileComplete) {
+    Alert.alert(alertTitle, message, [
+      { text: "Đóng", style: "cancel", onPress: () => router.back() },
+      {
+        text: "Xem ở Tin của tôi",
+        onPress: () => {
+          router.back();
+          router.push("/tin-cua-toi");
+        },
+      },
+    ]);
+  };
+
+  // Nút chính: Gửi duyệt (tin mới, nháp), Gửi duyệt thay đổi (Đang bán), Lưu thay đổi (Chờ duyệt)
+  const submit = async () => {
+    setFormMessage(undefined);
+    setLimitReached(false);
+    if (!validate(false)) return;
+    if (editing && !changed && status !== "DRAFT") {
+      setFormMessage("Bạn chưa thay đổi gì.");
+      return;
+    }
+    // Gửi duyệt (tin mới hoặc nháp) cần hồ sơ người bán đủ
+    if ((!editing || status === "DRAFT") && !profileComplete) {
       setGateDismissed(false);
       return;
     }
 
-    setSubmitting(true);
+    setSubmitting("submit");
     try {
-      await createProduct(
-        {
-          title: title.trim(),
-          description: description.trim(),
-          price: Number(price.replace(/\D/g, "")),
-          condition: condition!,
-          categoryId: categoryId!,
-          provinceCode: province!.code,
-          provinceName: province!.name,
-          wardCode: ward!.code,
-          wardName: ward!.name,
-          addressDetail: addressDetail.trim() || undefined,
-        },
-        images,
-      );
-      if (from === "tin-cua-toi") {
-        Alert.alert("Đã gửi duyệt", "Tin sẽ hiển thị công khai sau khi được duyệt.", [
-          { text: "OK", onPress: () => router.back() },
-        ]);
+      if (!editing) {
+        await createProduct(formValues(), images);
+        finish("Đã gửi duyệt", "Tin sẽ hiển thị công khai sau khi được duyệt.");
       } else {
-        // Hỏi có muốn xem tin vừa đăng ở Tin của tôi không: đóng form rồi mở màn đó
-        Alert.alert("Đã gửi duyệt", "Tin sẽ hiển thị công khai sau khi được duyệt.", [
-          { text: "Đóng", style: "cancel", onPress: () => router.back() },
-          {
-            text: "Xem ở Tin của tôi",
-            onPress: () => {
-              router.back();
-              router.push("/tin-cua-toi");
-            },
-          },
-        ]);
+        const originalIds = editing.images.map((img) => img.id);
+        if (changed) await updateProduct(editing.id, formValues(), images, originalIds);
+        if (status === "DRAFT") {
+          // Nháp: lưu nội dung rồi chuyển sang Chờ duyệt
+          await updateProductStatus(editing.id, "PENDING");
+          finish("Đã gửi duyệt", "Tin sẽ hiển thị công khai sau khi được duyệt.");
+        } else if (status === "ACTIVE") {
+          finish("Đã gửi duyệt thay đổi", "Trong lúc chờ duyệt, người mua vẫn thấy bản cũ.");
+        } else {
+          finish("Đã lưu thay đổi");
+        }
       }
     } catch (err) {
-      const parsed = parseApiError<ProductFormField>(err);
-      if (parsed.errorCode === "INCOMPLETE_SELLER_PROFILE") {
-        setGateDismissed(false);
-        profile.reload({ silent: true });
-      } else if (parsed.errors) {
-        setErrors(parsed.errors);
-        setFormMessage("Còn vài ô chưa hợp lệ, kéo lên xem các ô báo đỏ nha.");
-      } else {
-        // Ví dụ: hết chỗ đăng tin của gói (LISTING_LIMIT_REACHED), lỗi mạng
-        setFormMessage(parsed.message);
-        setLimitReached(parsed.errorCode === "LISTING_LIMIT_REACHED");
-      }
+      showError(err);
     } finally {
-      setSubmitting(false);
+      setSubmitting(null);
     }
   };
+
+  // Lưu nháp: từ hộp 29c (tin mới) hoặc nút phụ khi sửa nháp
+  const saveDraft = async () => {
+    setDiscardOpen(false);
+    setFormMessage(undefined);
+    setLimitReached(false);
+    if (!validate(true)) return;
+
+    setSubmitting("draft");
+    try {
+      if (editing) {
+        await updateProduct(editing.id, formValues(), images, editing.images.map((img) => img.id));
+      } else {
+        await createDraft(formValues(), images);
+      }
+      finish("Đã lưu nháp", "Vào Tin của tôi để viết tiếp hoặc gửi duyệt.");
+    } catch (err) {
+      showError(err);
+    } finally {
+      setSubmitting(null);
+    }
+  };
+
+  const heading = editing ? "Sửa tin" : "Đăng tin";
+  const submitLabel = status === "ACTIVE" ? "Gửi duyệt thay đổi" : status === "PENDING" ? "Lưu thay đổi" : "Gửi duyệt";
+  const footnote =
+    status === "ACTIVE"
+      ? "Nếu không duyệt, tin vẫn giữ nguyên bản cũ."
+      : status === "PENDING"
+        ? "Tin vẫn chờ duyệt như cũ."
+        : "Tin cần được duyệt trước khi hiển thị.";
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-page">
       <View className="flex-row items-center gap-3 px-4 pb-2 pt-2">
         <IconButton icon={XIcon} label="Đóng" onPress={close} />
         <AppText variant="heading-m" className="flex-1">
-          Đăng tin
+          {heading}
         </AppText>
       </View>
 
@@ -243,7 +374,20 @@ export default function PostScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="gap-5 px-4 pb-8 pt-2"
       >
-        {plan && membership.data && (
+        {/* Sửa tin đang hiển thị / đang chờ duyệt: báo trước chuyện duyệt lại (màn 26) */}
+        {(status === "ACTIVE" || status === "PENDING") && (
+          <View className="flex-row gap-2 rounded-md bg-sunken px-3 py-2.5">
+            <ClockIcon size={18} weight="bold" color={colors.textPrimary} />
+            <AppText variant="body-s" className="flex-1">
+              {status === "ACTIVE"
+                ? "Tin đang hiển thị. Sửa xong cần duyệt lại, trong lúc chờ người mua vẫn thấy bản cũ."
+                : "Tin đang chờ duyệt. Sửa xong tin vẫn chờ duyệt như cũ."}
+              {status === "ACTIVE" && editing?.revision && " Bản sửa trước đang chờ duyệt sẽ được thay bằng bản này."}
+            </AppText>
+          </View>
+        )}
+
+        {plan && (
           // Bấm dòng gói để mở màn Gói thành viên
           <Pressable onPress={openMembership} accessibilityRole="button" accessibilityLabel="Xem gói thành viên">
             {({ pressed }) => (
@@ -269,7 +413,8 @@ export default function PostScreen() {
           }}
         />
 
-        <AiAssistCard onPress={openAi} />
+        {/* Figma 26 (Sửa tin) không có trợ lý AI */}
+        {!editing && <AiAssistCard onPress={openAi} />}
 
         <View className="gap-2.5">
           <AppText variant="title-s">Thông tin món đồ</AppText>
@@ -382,7 +527,7 @@ export default function PostScreen() {
         </View>
       </ScrollView>
 
-      {/* Thanh dưới cố định: nút Gửi duyệt, chừa thanh vuốt của iPhone */}
+      {/* Thanh dưới cố định: nút gửi, chừa thanh vuốt của iPhone */}
       <View
         className="gap-2 border-t-bold border-strong bg-surface px-4 pt-3"
         style={{ paddingBottom: Math.max(insets.bottom, 12) }}
@@ -397,9 +542,19 @@ export default function PostScreen() {
             <TextButton label="Nâng cấp gói" onPress={openMembership} />
           </View>
         )}
-        <Button label="Gửi duyệt" loading={submitting} onPress={submit} />
+        <Button label={submitLabel} loading={submitting === "submit"} disabled={submitting === "draft"} onPress={submit} />
+        {/* Sửa nháp: thêm nút Lưu nháp (giữ là nháp, chưa gửi duyệt) */}
+        {status === "DRAFT" && (
+          <Button
+            label="Lưu nháp"
+            variant="secondary"
+            loading={submitting === "draft"}
+            disabled={submitting === "submit"}
+            onPress={saveDraft}
+          />
+        )}
         <AppText variant="body-s" className="text-center text-muted">
-          Tin cần được duyệt trước khi hiển thị.
+          {footnote}
         </AppText>
       </View>
 
@@ -455,35 +610,61 @@ export default function PostScreen() {
         onClose={() => setSheet(null)}
       />
 
-      <AiAssistSheet
-        visible={aiOpen}
-        images={images}
-        categories={categories.data}
-        onApply={applySuggestion}
-        onClose={() => setAiOpen(false)}
-      />
+      {!editing && (
+        <AiAssistSheet
+          visible={aiOpen}
+          images={images}
+          categories={categories.data}
+          onApply={applySuggestion}
+          onClose={() => setAiOpen(false)}
+        />
+      )}
 
-      {/* 29c: chưa có Lưu nháp nên nút an toàn là "Viết tiếp"; làm Lưu nháp thì đổi lại như Figma */}
-      <Dialog
-        visible={discardOpen}
-        icon={PencilSimpleIcon}
-        rotate="-5deg"
-        title="Bỏ tin đang viết?"
-        message="Những gì bạn vừa điền sẽ mất."
-        onClose={() => setDiscardOpen(false)}
-      >
-        <View className="gap-1">
-          <Button label="Viết tiếp" onPress={() => setDiscardOpen(false)} />
-          <Button
-            label="Bỏ tin"
-            variant="danger-ghost"
-            onPress={() => {
-              setDiscardOpen(false);
-              router.back();
-            }}
-          />
-        </View>
-      </Dialog>
+      {editing ? (
+        // Sửa tin mà bấm ✕ khi còn thay đổi chưa lưu
+        <Dialog
+          visible={discardOpen}
+          icon={PencilSimpleIcon}
+          rotate="-5deg"
+          title="Bỏ thay đổi?"
+          message="Những gì bạn vừa sửa chưa được lưu sẽ mất."
+          onClose={() => setDiscardOpen(false)}
+        >
+          <View className="gap-1">
+            <Button label="Sửa tiếp" onPress={() => setDiscardOpen(false)} />
+            <Button
+              label="Bỏ thay đổi"
+              variant="danger-ghost"
+              onPress={() => {
+                setDiscardOpen(false);
+                router.back();
+              }}
+            />
+          </View>
+        </Dialog>
+      ) : (
+        // 29c: tin mới đang viết dở. Lưu nháp là lựa chọn an toàn (màu thường), Bỏ tin màu đỏ.
+        <Dialog
+          visible={discardOpen}
+          icon={PencilSimpleIcon}
+          rotate="-5deg"
+          title="Bỏ tin đang viết?"
+          message="Tin chưa được lưu. Lưu nháp để lần sau viết tiếp, hoặc bỏ hẳn."
+          onClose={() => setDiscardOpen(false)}
+        >
+          <View className="gap-1">
+            <Button label="Lưu nháp" onPress={saveDraft} />
+            <Button
+              label="Bỏ tin"
+              variant="danger-ghost"
+              onPress={() => {
+                setDiscardOpen(false);
+                router.back();
+              }}
+            />
+          </View>
+        </Dialog>
+      )}
 
       {user && (
         <ProfileGateDialog

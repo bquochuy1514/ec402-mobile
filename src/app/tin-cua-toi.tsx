@@ -93,6 +93,9 @@ export default function MyListingsScreen() {
   const onAction = (action: MyListingAction, product: MyProduct) => {
     if (action === "sold" || action === "cancel") setConfirm({ kind: action, product });
     else if (action === "submit") changeStatus(product, "PENDING");
+    // Sửa tin: mở lại form Đăng tin ở chế độ sửa (màn 26)
+    else if (action === "edit")
+      router.push({ pathname: "/dang-tin", params: { id: String(product.id), from: "tin-cua-toi" } });
     else router.push({ pathname: "/dang-tin", params: { from: "tin-cua-toi" } }); // tin bị từ chối: đăng tin mới
   };
 
