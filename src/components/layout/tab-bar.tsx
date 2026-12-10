@@ -77,10 +77,10 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
         <View className="w-[68px] items-center gap-1">
           {/* Nhấn thì nút tròn "lún" xuống, mất bóng đổ */}
           <View
-            className="h-[52px] w-[52px] items-center justify-center rounded-full border-bold border-strong bg-primary"
+            className="h-12 w-12 items-center justify-center rounded-full border-bold border-strong bg-primary"
             style={sinkStyle(pressed)}
           >
-            <PlusIcon size={26} weight="bold" color={colors.textOnPrimary} />
+            <PlusIcon size={24} weight="bold" color={colors.textOnPrimary} />
           </View>
           <AppText variant="label-s" style={{ fontFamily: "BeVietnamPro-SemiBold" }}>
             Đăng tin
@@ -92,9 +92,10 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
 
   return (
     <View
-      className="flex-row items-end justify-between border-t-bold border-strong bg-surface px-2 pt-2"
-      // Figma chừa 26px dưới cùng trên máy có thanh vuốt (34px); máy không có thanh vuốt chừa 12px
-      style={{ paddingBottom: Math.max(insets.bottom - 8, 12) }}
+      className="flex-row items-end justify-between border-t-bold border-strong bg-surface px-2 pt-1.5"
+      // Thu gọn so với Figma (chốt 2026-12-10): nút + 48px thay 52px, đáy chừa 20px trên máy có
+      // thanh vuốt (34px) thay 26px; máy không có thanh vuốt chừa 8px. Thanh cao ~94px thay ~106px.
+      style={{ paddingBottom: Math.max(insets.bottom - 14, 8) }}
     >
       {[...tabs.slice(0, 2), postButton, ...tabs.slice(2)]}
     </View>
