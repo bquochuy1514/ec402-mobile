@@ -59,3 +59,10 @@ export function normalizeText(text: string): string {
     .replace(/Đ/g, "D")
     .toLowerCase();
 }
+
+// Ngày kiểu Việt Nam: "2026-12-21T…" → "21/12/2026"
+export function formatDate(dateString: string): string {
+  const d = new Date(dateString);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+}

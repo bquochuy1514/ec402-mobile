@@ -1,10 +1,11 @@
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
+import { CaretRightIcon } from "phosphor-react-native/src/icons/CaretRight";
 import { PencilSimpleIcon } from "phosphor-react-native/src/icons/PencilSimple";
 import { TagIcon } from "phosphor-react-native/src/icons/Tag";
 import { XIcon } from "phosphor-react-native/src/icons/X";
-import { useState } from "react";
-import { Alert, ScrollView, View } from "react-native";
+import { useCallback, useRef, useState } from "react";
+import { Alert, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CategoryBrowser } from "@/components/categories/category-browser";
@@ -18,9 +19,11 @@ import { SelectField } from "@/components/listing-form/select-field";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { TextButton } from "@/components/ui/text-button";
 import { SelectChip } from "@/components/ui/select-chip";
 import { TextField } from "@/components/ui/text-field";
 import { colors } from "@/constants/colors";
+import { shrinkStyle } from "@/constants/press";
 import { WEB_URL } from "@/constants/links";
 import { useApi } from "@/hooks/use-api";
 import { parseApiError } from "@/lib/api";
@@ -75,6 +78,21 @@ export default function PostScreen() {
   const [errors, setErrors] = useState<Partial<Record<ProductFormField, string>>>({});
   const [formMessage, setFormMessage] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
+  const [limitReached, setLimitReached] = useState(false); // hết chỗ đăng tin của gói → hiện nút Nâng cấp gói
+
+  // Quay lại form (ví dụ vừa mua gói xong): tải lại gói để dòng gói và số ảnh tối đa cập nhật
+  const firstFocus = useRef(true);
+  const { reload: reloadMembership } = membership;
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      reloadMembership({ silent: true });
+    }, [reloadMembership]),
+  );
+  const openMembership = () => router.push({ pathname: "/goi-thanh-vien", params: { from: "dang-tin" } });
 
   const user = profile.data;
   const profileComplete = user ? isSellerProfileComplete(user) : true;
@@ -83,6 +101,7 @@ export default function PostScreen() {
     (user?.provinceCode && user.provinceName ? { code: user.provinceCode, name: user.provinceName } : undefined);
   const wardOptions = provinces.data?.find((p) => p.code === province?.code)?.wards ?? [];
   const plan = membership.data?.plan;
+  const activeCount = membership.data?.activeListingsCount ?? 0;
   const maxImages = plan?.maxImagesPerListing ?? 3;
 
   // Gõ lại vào ô nào thì xóa lỗi của ô đó
@@ -133,6 +152,7 @@ export default function PostScreen() {
 
   const submit = async () => {
     setFormMessage(undefined);
+    setLimitReached(false);
     const found = validateListing({
       imageCount: images.length,
       title,
@@ -184,6 +204,7 @@ export default function PostScreen() {
       } else {
         // Ví dụ: hết chỗ đăng tin của gói (LISTING_LIMIT_REACHED), lỗi mạng
         setFormMessage(parsed.message);
+        setLimitReached(parsed.errorCode === "LISTING_LIMIT_REACHED");
       }
     } finally {
       setSubmitting(false);
@@ -206,13 +227,19 @@ export default function PostScreen() {
         contentContainerClassName="gap-5 px-4 pb-8 pt-2"
       >
         {plan && membership.data && (
-          <View className="flex-row items-center gap-2 rounded-md bg-sunken px-3 py-2.5">
-            <TagIcon size={18} weight="bold" color={colors.textPrimary} />
-            <AppText variant="body-s" className="flex-1">
-              Gói {plan.name} · tối đa {plan.maxImagesPerListing} ảnh/tin · đang dùng{" "}
-              {membership.data.activeListingsCount}/{plan.maxActiveListings} chỗ đăng tin
-            </AppText>
-          </View>
+          // Bấm dòng gói để mở màn Gói thành viên
+          <Pressable onPress={openMembership} accessibilityRole="button" accessibilityLabel="Xem gói thành viên">
+            {({ pressed }) => (
+              <View className="flex-row items-center gap-2 rounded-md bg-sunken px-3 py-2.5" style={shrinkStyle(pressed)}>
+                <TagIcon size={18} weight="bold" color={colors.textPrimary} />
+                <AppText variant="body-s" className="flex-1">
+                  Gói {plan.name} · tối đa {plan.maxImagesPerListing} ảnh/tin · đang dùng{" "}
+                  {activeCount}/{plan.maxActiveListings} chỗ đăng tin
+                </AppText>
+                <CaretRightIcon size={16} weight="bold" color={colors.textPrimary} />
+              </View>
+            )}
+          </Pressable>
         )}
 
         <PhotoPicker
@@ -347,6 +374,11 @@ export default function PostScreen() {
           <AppText variant="body-s" className="text-center text-danger">
             {formMessage}
           </AppText>
+        )}
+        {limitReached && (
+          <View className="items-center">
+            <TextButton label="Nâng cấp gói" onPress={openMembership} />
+          </View>
         )}
         <Button label="Gửi duyệt" loading={submitting} onPress={submit} />
         <AppText variant="body-s" className="text-center text-muted">

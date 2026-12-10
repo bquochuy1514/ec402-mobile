@@ -685,3 +685,24 @@ Component mới: `EmptyState` (`layout/`): sticker icon dán nghiêng, tiêu đ�
 **Bỏ tin đang viết (29c):** bấm ✕ khi form đã có nội dung thì hỏi; form trống thì đóng luôn. Nút "Viết tiếp" (an toàn) và "Bỏ tin" (chữ đỏ, `Button variant="danger-ghost"`). Khi có Lưu nháp thì "Viết tiếp" đổi thành "Lưu nháp" như Figma.
 
 Component mới dùng chung: `Dialog` (`layout/dialog.tsx`), hộp thoại giữa màn có sticker icon; hộp 13 và 29c đều dùng, sau này dùng cho 29a (Đánh dấu đã bán), 29b (Hủy tin).
+
+## 18. Gói thành viên và thanh toán PayOS
+
+Màn `src/app/goi-thanh-vien.tsx` (24) và `src/app/goi-thanh-vien/ket-qua.tsx` (25a–c). Mở từ tab Tài khoản, từ dòng gói ở đầu form Đăng tin, hoặc nút "Nâng cấp gói" khi đăng tin bị báo hết chỗ.
+
+**Dữ liệu lưu ở đâu (backend):** bảng `MembershipPlan` (các gói: giá, số tin, số ảnh, số ngày), bảng `MembershipTransaction` (mỗi lần mua: người mua, gói, số tiền, `payosOrderCode`, trạng thái PENDING/SUCCESS/FAILED), và trên `User` có `membershipPlanId` + `membershipExpiresAt`.
+
+**Luồng thanh toán từng bước:**
+1. Người dùng chọn gói, bấm "Thanh toán 59.000đ".
+2. App gọi `POST /membership/purchase` với `planKey` và `returnUrl` = địa chỉ của app (`Linking.createURL("goi-thanh-vien/ket-qua")`, trong Expo Go có dạng `exp://192.168.x.x:8081/--/goi-thanh-vien/ket-qua`). Backend tạo dòng `MembershipTransaction` PENDING rồi xin PayOS một link thanh toán, trả về `checkoutUrl` và `orderCode`.
+3. App mở `checkoutUrl` bằng `WebBrowser.openAuthSessionAsync(checkoutUrl, returnUrl)`: trình duyệt riêng của iOS, **tự đóng** khi trang chuyển tới `returnUrl`. Người dùng quét mã QR VietQR bằng app ngân hàng.
+4. Trả xong, PayOS làm **2 việc song song**:
+   - Chuyển trình duyệt tới `returnUrl?code=00&status=PAID&cancel=false&orderCode=…` → trình duyệt đóng, app đọc kết quả bằng `Linking.parse`.
+   - Gọi **webhook** `POST /membership/webhook` của backend trên Render (server với server). Backend kiểm chữ ký, đổi giao dịch thành SUCCESS, đổi gói của người dùng và đặt hạn = hôm nay + 30 ngày (không cộng dồn).
+5. Màn kết quả: PayOS báo đã trả → màn 25b "Đang xác nhận…", hỏi `GET /membership/me` mỗi 2 giây (tối đa ~30 giây) tới khi gói đã đổi → màn 25a kèm biên nhận. Hủy hoặc tự đóng trình duyệt → 25c.
+
+**Vì sao không tin luôn kết quả ở bước 4a?** Địa chỉ trả về đi qua máy người dùng nên có thể bị sửa tay; chỉ webhook (có chữ ký PayOS) mới đổi gói thật. App chỉ dùng nó để biết hiện màn nào, còn gói thì luôn hỏi lại backend.
+
+**Khác web:** web chuyển cả trang sang PayOS rồi PayOS chuyển về trang `/goi-thanh-vien?membership=success`. App không phải trang web nên phải gửi thêm `returnUrl` (backend chỉ nhận địa chỉ bắt đầu bằng `exp://`, `exps://`, `ec402mobile://` để không bị lợi dụng chuyển hướng sang trang lạ); web không gửi nên chạy y như cũ.
+
+**Mã kiểm tra lượt:** màn kết quả dùng `round` (bấm "Kiểm tra lại" là lượt mới) và `setTimeout` nối tiếp; rời màn thì `clearTimeout` + cờ `cancelled` dừng hỏi.

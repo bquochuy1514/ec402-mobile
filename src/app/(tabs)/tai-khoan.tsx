@@ -6,7 +6,7 @@ import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 
-// Tab Tài khoản, bản tạm để thử đăng nhập/đăng xuất. Màn 17 đầy đủ làm sau.
+// Tab Tài khoản, bản tạm để thử đăng nhập/đăng xuất và mở Gói thành viên. Màn 17 đầy đủ làm sau.
 export default function AccountScreen() {
   const { user, isLoading, signOut } = useAuth();
 
@@ -25,6 +25,11 @@ export default function AccountScreen() {
                 {user.email}
               </AppText>
             </View>
+            <Button
+              label="Gói thành viên"
+              variant="secondary"
+              onPress={() => router.push({ pathname: "/goi-thanh-vien", params: { from: "tai-khoan" } })}
+            />
             {/* Đăng xuất không hỏi xác nhận (quy ước Hộp xác nhận trong AGENTS.md) */}
             <Button label="Đăng xuất" variant="secondary" onPress={signOut} />
           </>
