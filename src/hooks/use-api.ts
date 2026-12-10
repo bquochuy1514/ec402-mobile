@@ -36,18 +36,23 @@ export function useApi<T>(fetcher: () => Promise<T>) {
     };
   }, [fetcher]);
 
-  // Gọi khi người dùng kéo xuống để tải lại, hoặc bấm "Thử lại"
-  const reload = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      setData(await fetcher());
-      setError(null);
-    } catch (err) {
-      setError(toMessage(err));
-    } finally {
-      setRefreshing(false);
-    }
-  }, [fetcher]);
+  // Gọi khi người dùng kéo xuống để tải lại, hoặc bấm "Thử lại".
+  // silent: tải lại lặng lẽ, không hiện vòng xoay (ví dụ mỗi lần quay lại tab Đã lưu)
+  const reload = useCallback(
+    async (options?: { silent?: boolean }) => {
+      const silent = options?.silent === true;
+      if (!silent) setRefreshing(true);
+      try {
+        setData(await fetcher());
+        setError(null);
+      } catch (err) {
+        setError(toMessage(err));
+      } finally {
+        if (!silent) setRefreshing(false);
+      }
+    },
+    [fetcher],
+  );
 
   return { data, error, loading, refreshing, reload };
 }

@@ -38,10 +38,16 @@ export type Paginated<T> = {
   totalPages: number;
 };
 
+export type ProductSort = "relevance" | "newest" | "price_asc" | "price_desc";
+
+// Tham số lọc của GET /products (khớp QueryProductDto). categoryId là danh mục gốc thì backend tự gom các danh mục con.
 export type ProductQuery = {
   keyword?: string;
   categoryId?: number;
-  sort?: "relevance" | "newest" | "price_asc" | "price_desc";
+  condition?: ProductCondition;
+  minPrice?: number;
+  maxPrice?: number;
+  sort?: ProductSort;
   page?: number;
   limit?: number;
 };
@@ -88,4 +94,13 @@ export async function saveProduct(id: number) {
 
 export async function unsaveProduct(id: number) {
   await api.delete(`/products/${id}/save`);
+}
+
+export type SavedProduct = { product: Product; savedAt: string };
+
+// GET /products/saved: tin đã lưu còn đang bán (đã bán, hết hạn thì backend tự bỏ), mới lưu xếp trước.
+// Tải một lần tối đa 100 tin, không chia trang (sinh viên hiếm khi lưu nhiều hơn).
+export async function getSavedProducts() {
+  const { data } = await api.get<Paginated<SavedProduct>>("/products/saved", { params: { limit: 100 } });
+  return data;
 }

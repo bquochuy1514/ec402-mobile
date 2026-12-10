@@ -1,15 +1,17 @@
+import { router } from "expo-router";
 import { CameraIcon } from "phosphor-react-native/src/icons/Camera";
 import { MagnifyingGlassIcon } from "phosphor-react-native/src/icons/MagnifyingGlass";
 import { SlidersHorizontalIcon } from "phosphor-react-native/src/icons/SlidersHorizontal";
 import { SparkleIcon } from "phosphor-react-native/src/icons/Sparkle";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/app-text";
 import { TextButton } from "@/components/ui/text-button";
-import { ListingCard } from "@/components/listings/listing-card";
+import { ListingRow, toRows } from "@/components/listings/listing-row";
 import { categoryDisplay } from "@/constants/categories";
 import { colors } from "@/constants/colors";
+import { shrinkStyle, sinkStyle } from "@/constants/press";
 import { hardShadow } from "@/constants/shadow";
 import { useApi } from "@/hooks/use-api";
 import { getCategories } from "@/lib/categories";
@@ -19,7 +21,7 @@ import { getProducts } from "@/lib/products";
 const fetchLatest = () => getProducts({ sort: "newest", limit: 10 });
 
 
-// Tab Khám phá (màn 01 trong Figma). Các nút chưa có màn để mở thì tạm chưa bấm được.
+// Tab Khám phá (màn 01 trong Figma). Các nút chưa có màn để mở (Hỏi AI, thẻ AI) thì tạm chưa bấm được.
 export default function HomeScreen() {
   const categories = useApi(getCategories);
   const listings = useApi(fetchLatest);
@@ -51,36 +53,76 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Ô tìm kiếm (chỉ là hình, chưa gõ được) và nút lọc */}
+        {/* Ô tìm kiếm (chỉ là hình, bấm thì sang màn Tìm kiếm và mở bàn phím) và nút lọc */}
         <View className="flex-row gap-2.5 px-4">
-          <View className="h-[52px] flex-1 flex-row items-center gap-2.5 rounded-[12px] border-bold border-strong bg-surface px-3.5">
-            <MagnifyingGlassIcon size={20} weight="bold" color={colors.textMuted} />
-            <AppText className="text-muted">Tìm giáo trình, quạt, xe đạp…</AppText>
-          </View>
-          <View
-            className="h-[50px] w-[50px] items-center justify-center rounded-[12px] border-bold border-strong bg-primary"
-            style={hardShadow}
+          <Pressable
+            className="flex-1"
+            onPress={() => router.push({ pathname: "/tim-kiem", params: { focus: "1" } })}
+            accessibilityRole="search"
           >
-            <SlidersHorizontalIcon size={22} weight="bold" color={colors.textOnPrimary} />
-          </View>
+            {({ pressed }) => (
+              <View
+                className={`h-[52px] flex-row items-center gap-2.5 rounded-[12px] border-bold border-strong px-3.5 ${
+                  pressed ? "bg-sunken" : "bg-surface"
+                }`}
+              >
+                <MagnifyingGlassIcon size={20} weight="bold" color={colors.textMuted} />
+                <AppText className="text-muted">Tìm giáo trình, quạt, xe đạp…</AppText>
+              </View>
+            )}
+          </Pressable>
+          {/* Nút lọc: mở màn kết quả rồi mở luôn bảng Bộ lọc đè lên */}
+          <Pressable
+            onPress={() => {
+              router.push("/tim-kiem");
+              router.push("/bo-loc");
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Bộ lọc"
+          >
+            {({ pressed }) => (
+              <View
+                className="h-[50px] w-[50px] items-center justify-center rounded-[12px] border-bold border-strong bg-primary"
+                style={sinkStyle(pressed)}
+              >
+                <SlidersHorizontalIcon size={22} weight="bold" color={colors.textOnPrimary} />
+              </View>
+            )}
+          </Pressable>
         </View>
 
         {/* Danh mục: hàng ngang cuộn được */}
         <View className="gap-3">
-          <SectionHeader title="Danh mục" action="Tất cả" />
+          <SectionHeader title="Danh mục" action="Tất cả" onPress={() => router.push("/danh-muc")} />
           {categories.data ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 px-4">
               {categories.data.map((category) => {
                 const { label, Icon } = categoryDisplay(category.slug, category.name);
                 return (
-                  <View key={category.id} className="w-[68px] items-center gap-1.5">
-                    <View className="h-16 w-16 items-center justify-center rounded-lg border-bold border-strong bg-surface">
-                      <Icon size={28} weight="bold" color={colors.textPrimary} />
-                    </View>
-                    <AppText variant="label-s" className="text-center">
-                      {label}
-                    </AppText>
-                  </View>
+                  // Bấm danh mục: xem tin của danh mục đó
+                  <Pressable
+                    key={category.id}
+                    onPress={() =>
+                      router.push({ pathname: "/tim-kiem", params: { categoryId: String(category.id) } })
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={category.name}
+                  >
+                    {({ pressed }) => (
+                      <View className="w-[68px] items-center gap-1.5" style={shrinkStyle(pressed)}>
+                        <View
+                          className={`h-16 w-16 items-center justify-center rounded-lg border-bold border-strong ${
+                            pressed ? "bg-sunken" : "bg-surface"
+                          }`}
+                        >
+                          <Icon size={28} weight="bold" color={colors.textPrimary} />
+                        </View>
+                        <AppText variant="label-s" className="text-center">
+                          {label}
+                        </AppText>
+                      </View>
+                    )}
+                  </Pressable>
                 );
               })}
             </ScrollView>
@@ -106,16 +148,16 @@ export default function HomeScreen() {
 
         {/* Tin mới đăng: lưới 2 cột */}
         <View className="gap-3">
-          <SectionHeader title="Tin mới đăng" action="Xem tất cả" />
+          <SectionHeader
+            title="Tin mới đăng"
+            action="Xem tất cả"
+            onPress={() => router.push({ pathname: "/tim-kiem", params: { sort: "newest" } })}
+          />
           {listings.data ? (
             listings.data.data.length > 0 ? (
               <View className="gap-4 px-4">
-                {toRows(listings.data.data).map(([left, right]) => (
-                  <View key={left.id} className="flex-row gap-[13px]">
-                    <ListingCard product={left} />
-                    {/* Số tin lẻ: ô trống giữ thẻ cuối ở nửa trái */}
-                    {right ? <ListingCard product={right} /> : <View className="flex-1" />}
-                  </View>
+                {toRows(listings.data.data).map((row) => (
+                  <ListingRow key={row[0].id} row={row} />
                 ))}
               </View>
             ) : (
@@ -130,21 +172,18 @@ export default function HomeScreen() {
   );
 }
 
-// Chia danh sách thành từng hàng 2 thẻ: [a, b, c] → [[a, b], [c]]
-function toRows<T>(items: T[]): [T, T | undefined][] {
-  const rows: [T, T | undefined][] = [];
-  for (let i = 0; i < items.length; i += 2) rows.push([items[i], items[i + 1]]);
-  return rows;
-}
-
 // Tiêu đề mục kèm chữ cam bên phải ("Tất cả", "Xem tất cả")
-function SectionHeader({ title, action }: { title: string; action: string }) {
+function SectionHeader({ title, action, onPress }: { title: string; action: string; onPress: () => void }) {
   return (
     <View className="flex-row items-center justify-between px-4">
       <AppText variant="heading-m">{title}</AppText>
-      <AppText variant="label-s" className="text-accent">
-        {action}
-      </AppText>
+      <Pressable onPress={onPress} hitSlop={12} accessibilityRole="button">
+        {({ pressed }) => (
+          <AppText variant="label-s" className="text-accent" style={pressed ? { opacity: 0.5 } : undefined}>
+            {action}
+          </AppText>
+        )}
+      </Pressable>
     </View>
   );
 }

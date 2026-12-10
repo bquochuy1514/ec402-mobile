@@ -566,3 +566,81 @@ const requireAuth = useRequireAuth();
 Backend chỉ biết tin "đã lưu chưa" (`isSaved`) khi request có token. Khách mở tin rồi đăng nhập từ màn 28 thì phải tải lại tin. Cách làm: màn bọc nội dung trong `<ProductDetailContent key={user?.id ?? "khach"} />`. **Đổi `key` là React dựng lại component từ đầu** (state mới, `useApi` tải lại): cách "reset" một component quen thuộc bên React web.
 
 Chưa làm: "Nhắn người bán" khi đã đăng nhập (chờ phần chat), tab Đã lưu, Đăng nhập Google.
+
+## 14. Tìm kiếm, bộ lọc, danh mục
+
+### Stack lồng trong tab Khám phá
+
+Figma giữ thanh tab ở màn Kết quả (03) và Danh mục (04). Muốn mở màn chồng lên mà thanh tab vẫn hiện thì tab đó phải có **Stack riêng**:
+
+```
+src/app/(tabs)/
+  (kham-pha)/
+    _layout.tsx   <Stack />: Stack của riêng tab Khám phá
+    index.tsx     Trang chủ           "/"
+    tim-kiem.tsx  Kết quả tìm kiếm    "/tim-kiem"
+    danh-muc.tsx  Danh mục            "/danh-muc"
+  tin-nhan.tsx, da-luu.tsx, tai-khoan.tsx
+```
+
+Thư mục có ngoặc `(kham-pha)` là **nhóm**: không thêm đoạn nào vào đường dẫn, nên trang chủ vẫn là `/`. Chuyển tab rồi quay lại thì vẫn đứng ở màn đang xem trong tab Khám phá (mỗi Stack nhớ lịch sử riêng). Chi tiết tin, bộ lọc nằm ở Stack gốc nên vẫn che thanh tab.
+
+### Bộ lọc nằm trên đường dẫn
+
+Giống web Fleazo để bộ lọc trong URL query, app để bộ lọc trong **tham số của màn**:
+
+```
+/tim-kiem?keyword=giáo trình&categoryId=3&condition=LIKE_NEW&maxPrice=500000&sort=newest
+```
+
+- Màn kết quả đọc bằng `useLocalSearchParams`, đổi thành query API bằng `toProductQuery` (`src/lib/search-filters.ts`; tham số đường dẫn luôn là chuỗi nên phải đổi sang số, kiểm giá trị hợp lệ).
+- Đổi bộ lọc = `router.setParams({ condition: undefined })` (giống `router.replace("?…")` bên Next.js). Màn không mở mới, chỉ đổi tham số → hook thấy bộ lọc mới → tải lại.
+- Nút trang chủ chỉ cần tạo đường dẫn: bấm danh mục → `/tim-kiem?categoryId=…`, "Xem tất cả" → `/tim-kiem?sort=newest`, ô tìm kiếm → `/tim-kiem?focus=1` (mở bàn phím ngay).
+- Ô tìm kiếm: gõ chỉ đổi state của ô; bấm "Tìm" trên bàn phím (`returnKeyType="search"`, `onSubmitEditing`) mới đưa `keyword` lên đường dẫn và gọi API.
+
+### Bảng Bộ lọc (`src/app/bo-loc.tsx`) và màn Chọn danh mục
+
+```
+Kết quả ──push(bo-loc, bộ lọc hiện tại)──▶ Bộ lọc (transparentModal)
+                                             │ mỗi lần bấm chip: router.setParams(...)
+                                             │──push(chon-danh-muc, bộ lọc đang chỉnh)──▶ Chọn danh mục (modal)
+                                             │◀──dismissTo(bo-loc, bộ lọc + categoryId)──┘
+Kết quả ◀──dismissTo(tim-kiem, bộ lọc)───────┘ bấm "Xem N món"
+```
+
+- Bộ lọc **đang chỉnh** cũng nằm trên tham số của bảng lọc (không phải `useState`). Lý do: màn Chọn danh mục mở chồng lên cần trả kết quả về. Expo Router không có "giá trị trả về" khi đóng màn, nên màn chọn gửi lại nguyên bộ lọc kèm `categoryId` mới bằng `router.dismissTo({ pathname: "/bo-loc", params })`: lùi về bảng lọc và thay tham số của nó.
+- Nút "Xem N món": đếm trước bằng `GET /products?limit=1` (chỉ lấy con số `total`). Chờ 400ms sau lần đổi cuối mới gọi (**debounce**: `setTimeout` trong `useEffect`, hàm dọn dẹp `clearTimeout` hủy lần chờ cũ khi bộ lọc đổi tiếp).
+- Ô giá chỉ nhận số, hiện dấu chấm ngăn hàng nghìn (`toLocaleString("vi-VN")`), khi gõ thì bỏ hết ký tự không phải số.
+- Khung trượt dùng chung `BottomSheet` (`src/components/layout/bottom-sheet.tsx`) với màn 28.
+- Chưa làm (đợt sau): Khu vực (tỉnh, phường) và Trường của người bán.
+
+### Danh sách dài: FlatList và tải thêm khi cuộn
+
+Màn kết quả dùng `FlatList` thay `ScrollView`: chỉ vẽ những hàng đang thấy trên màn, cuộn tới đâu vẽ tới đó (như "virtualized list" bên web). Backend trả 20 tin mỗi trang; `onEndReached` (cuộn còn nửa màn là tới đáy, `onEndReachedThreshold={0.5}`) gọi `loadMore()` lấy trang tiếp và nối vào cuối.
+
+Hook `useProductSearch(query)` (`src/hooks/use-product-search.ts`), cùng kiểu `useApi`:
+- Trả `items`, `total`, `loading`, `error`, `hasMore`, `loadingMore`, `refreshing`, `loadMore`, `reload`.
+- Bộ lọc đổi thì tải lại trang 1. Kết quả lưu kèm `key` (bộ lọc lúc tải, dạng chuỗi JSON); `key` khác bộ lọc hiện tại nghĩa là đang tải → không phải `setLoading(true)` trong `useEffect` (lint của React cấm).
+- `JSON.stringify(query)`: object bộ lọc được tạo mới mỗi lần vẽ, so sánh bằng chuỗi mới biết nội dung có đổi thật không.
+
+Lưới 2 cột: `ListingRow` + `toRows` (`src/components/listings/listing-row.tsx`) dùng chung cho trang chủ và màn kết quả.
+
+### Màn Danh mục (04)
+
+`CategoryBrowser` (`src/components/categories/category-browser.tsx`): cột trái danh mục gốc (gốc đang chọn có vạch cam), bên phải danh mục con. `GET /categories` trả sẵn gốc kèm `children`. Dùng ở 2 chỗ, chỉ khác việc khi bấm:
+- Màn Danh mục: bấm "Xem tất cả" hoặc một danh mục con → mở kết quả lọc theo danh mục đó (backend tự gom danh mục con khi lọc theo gốc).
+- Màn Chọn danh mục: bấm là chọn, có dấu ✓ ở danh mục đang chọn, nút "Bỏ chọn".
+
+Component mới khác: `SelectChip` (`ui/`): chip bấm được, có kiểu đang chọn (nền mực) và kiểu có ✕.
+
+## 15. Tab Đã lưu
+
+`src/app/(tabs)/da-luu.tsx` (màn 21, trống: 21b), gọi `GET /products/saved` (chỉ tin còn đang bán, mới lưu xếp trước; tải một lần tối đa 100 tin, không chia trang).
+
+- **Khách:** hiện màn trống "Đăng nhập để xem tin đã lưu" kèm 2 nút, không gọi API (API cần token).
+- **Đã đăng nhập:** `<SavedList key={user.id} />`. Đổi `key` khi đổi tài khoản → React dựng lại danh sách, không lẫn tin của người trước (cùng mẹo với màn chi tiết tin).
+- **Tự cập nhật khi quay lại tab:** `useFocusEffect` (Expo Router) giống `useEffect` nhưng chạy **mỗi lần màn được hiện ra**, không chỉ lần đầu. Tab không bị gỡ khi chuyển tab, nên `useEffect` chỉ chạy một lần; muốn thấy tin vừa lưu ở màn chi tiết thì phải dùng `useFocusEffect`. Lần đầu bỏ qua (`useRef` nhớ "đã hiện lần nào chưa") vì `useApi` đã tự tải. Tải lại kiểu lặng lẽ: `reload({ silent: true })` không hiện vòng xoay.
+- **Bỏ lưu:** nút ♥ tô kín ở góc ảnh (`ListingCard` nhận thêm `onUnsave`). Bấm là thẻ biến mất ngay (danh sách `removedIds` lọc bỏ), rồi mới gọi `DELETE /products/:id/save`; lỗi thì hiện lại. Không hỏi xác nhận vì làm lại được (mở tin bấm ♥).
+- `Pressable` lồng trong thẻ (thẻ cũng là `Pressable` mở tin): bấm trúng nút trong thì nút trong nhận, thẻ không mở tin. Giống `event.stopPropagation()` bên web nhưng React Native tự làm: phần tử trong cùng được ưu tiên nhận chạm.
+
+Component mới: `EmptyState` (`layout/`): sticker icon dán nghiêng, tiêu đề, lời nhắn, nút. Dùng lại cho các màn trống sau (30a–c).

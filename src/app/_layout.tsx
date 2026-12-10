@@ -71,6 +71,9 @@ export default function RootLayout() {
           name="moi-dang-nhap"
           options={{ presentation: "transparentModal", animation: "fade" }}
         />
+        {/* Bộ lọc tìm kiếm: cũng là khung trượt trên nền trong suốt; Chọn danh mục trượt lên đè lên nó */}
+        <Stack.Screen name="bo-loc" options={{ presentation: "transparentModal", animation: "fade" }} />
+        <Stack.Screen name="chon-danh-muc" options={{ presentation: "modal" }} />
       </Stack>
     </AuthProvider>
   );

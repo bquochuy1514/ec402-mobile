@@ -11,9 +11,9 @@ import { AppText } from "@/components/ui/app-text";
 import { colors } from "@/constants/colors";
 import { sinkStyle } from "@/constants/press";
 
-// Nhãn và icon của 4 tab, khóa là tên file trong src/app/(tabs)/
+// Nhãn và icon của 4 tab, khóa là tên file (hoặc thư mục) trong src/app/(tabs)/
 const TABS = {
-  index: { label: "Khám phá", Icon: HouseIcon },
+  "(kham-pha)": { label: "Khám phá", Icon: HouseIcon },
   "tin-nhan": { label: "Tin nhắn", Icon: ChatCircleDotsIcon },
   "da-luu": { label: "Đã lưu", Icon: HeartIcon },
   "tai-khoan": { label: "Tài khoản", Icon: UserCircleIcon },
