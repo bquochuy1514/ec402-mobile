@@ -20,7 +20,14 @@
           "backgroundColor": "#F4ECDC"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Fleazo cần truy cập ảnh để bạn chọn ảnh món đồ khi đăng tin.",
+          "cameraPermission": "Fleazo cần dùng camera để bạn chụp ảnh món đồ khi đăng tin."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

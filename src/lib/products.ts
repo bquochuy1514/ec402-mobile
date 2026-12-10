@@ -12,6 +12,15 @@ export const CONDITION_LABELS: Record<ProductCondition, string> = {
   POOR: "Cũ",
 };
 
+// Gợi ý dưới hàng chip Tình trạng ở form Đăng tin (câu "Như mới" lấy từ Figma)
+export const CONDITION_HINTS: Record<ProductCondition, string> = {
+  NEW: "Mới: chưa dùng, còn nguyên tem hoặc hộp.",
+  LIKE_NEW: "Như mới: dùng ít, không trầy xước, còn đủ phụ kiện.",
+  GOOD: "Tốt: có dấu hiệu đã dùng nhưng chạy tốt, không lỗi.",
+  FAIR: "Khá: trầy xước hoặc cũ thấy rõ, vẫn dùng bình thường.",
+  POOR: "Cũ: hư hỏng nhẹ hoặc thiếu phụ kiện, nhớ ghi rõ trong mô tả.",
+};
+
 export type ProductImage = {
   id: number;
   url: string;
@@ -102,5 +111,43 @@ export type SavedProduct = { product: Product; savedAt: string };
 // Tải một lần tối đa 100 tin, không chia trang (sinh viên hiếm khi lưu nhiều hơn).
 export async function getSavedProducts() {
   const { data } = await api.get<Paginated<SavedProduct>>("/products/saved", { params: { limit: 100 } });
+  return data;
+}
+
+// Ảnh vừa chọn/chụp trên máy, chưa tải lên (expo-image-picker trả về)
+export type LocalImage = { uri: string; mimeType?: string | null; fileName?: string | null };
+
+export type ProductForm = {
+  title: string;
+  description: string;
+  price: number;
+  condition: ProductCondition;
+  categoryId: number;
+  provinceCode: number;
+  provinceName: string;
+  wardCode: number;
+  wardName: string;
+  addressDetail?: string;
+};
+
+export type ProductFormField = keyof ProductForm | "images";
+
+// POST /products: gửi duyệt, tin vào hàng chờ admin duyệt (trạng thái PENDING).
+// Gửi dạng multipart/form-data như form có <input type="file"> bên web. Khác web: React Native không có
+// đối tượng File, mỗi ảnh là { uri, name, type } trỏ tới file trên máy, thư viện mạng tự đọc file gửi đi.
+export async function createProduct(form: ProductForm, images: LocalImage[]) {
+  const body = new FormData();
+  Object.entries(form).forEach(([key, value]) => {
+    if (value !== undefined && value !== "") body.append(key, String(value));
+  });
+  images.forEach((image, index) => {
+    const type = image.mimeType ?? "image/jpeg";
+    const name = image.fileName ?? `anh-${index + 1}.${type.split("/")[1] ?? "jpg"}`;
+    // `as unknown as Blob`: kiểu FormData của TypeScript chỉ biết Blob, React Native nhận thêm dạng { uri, name, type }
+    body.append("images", { uri: image.uri, name, type } as unknown as Blob);
+  });
+  const { data } = await api.post<Product>("/products", body, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
   return data;
 }

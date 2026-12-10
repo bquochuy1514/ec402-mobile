@@ -13,8 +13,9 @@ type CategoryBrowserProps = {
   categories: Category[];
   initialRootId?: number; // danh mục gốc mở sẵn, không có thì mở cái đầu tiên
   selectedId?: number; // danh mục đang chọn (màn chọn danh mục của bộ lọc): hiện dấu ✓
-  seeAllLabel: (root: Category) => string; // chữ của dòng "Xem tất cả · 1.240 món"
-  onSelectRoot: (root: Category) => void;
+  // Chữ của dòng "Xem tất cả · 1.240 món". Không truyền thì ẩn dòng này (màn Đăng tin: chỉ chọn danh mục con)
+  seeAllLabel?: (root: Category) => string;
+  onSelectRoot?: (root: Category) => void;
   onSelectChild: (child: SubCategory) => void;
   bottomInset?: number; // chừa đáy cho thanh tab / thanh vuốt
 };
@@ -76,20 +77,22 @@ export function CategoryBrowser({
       >
         <View className="gap-0.5 pb-1">
           <AppText variant="heading-m">{root.name}</AppText>
-          <Pressable onPress={() => onSelectRoot(root)} hitSlop={12} accessibilityRole="button">
-            {({ pressed }) => (
-              <View className="flex-row items-center gap-1" style={pressed ? { opacity: 0.5 } : undefined}>
-                <AppText variant="label-s" className="text-accent">
-                  {seeAllLabel(root)}
-                </AppText>
-                {selectedId === root.id ? (
-                  <CheckIcon size={14} weight="bold" color={colors.textAccent} />
-                ) : (
-                  <CaretRightIcon size={14} weight="bold" color={colors.textAccent} />
-                )}
-              </View>
-            )}
-          </Pressable>
+          {seeAllLabel && (
+            <Pressable onPress={() => onSelectRoot?.(root)} hitSlop={12} accessibilityRole="button">
+              {({ pressed }) => (
+                <View className="flex-row items-center gap-1" style={pressed ? { opacity: 0.5 } : undefined}>
+                  <AppText variant="label-s" className="text-accent">
+                    {seeAllLabel(root)}
+                  </AppText>
+                  {selectedId === root.id ? (
+                    <CheckIcon size={14} weight="bold" color={colors.textAccent} />
+                  ) : (
+                    <CaretRightIcon size={14} weight="bold" color={colors.textAccent} />
+                  )}
+                </View>
+              )}
+            </Pressable>
+          )}
         </View>
 
         {root.children.map((child) => {

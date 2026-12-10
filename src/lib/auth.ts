@@ -8,6 +8,12 @@ export type User = {
   avatar: string | null;
   university: { id: number; name: string } | null;
   hasPassword: boolean;
+  // Hồ sơ người bán: thiếu số điện thoại, khu vực hay mật khẩu thì chưa đăng tin được
+  phone: string | null;
+  provinceCode: number | null;
+  provinceName: string | null;
+  wardCode: number | null;
+  wardName: string | null;
 };
 
 // Tên các ô nhập, khớp tên trường trong DTO của backend, để đọc lỗi theo từng ô

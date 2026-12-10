@@ -10,6 +10,7 @@ import { Pressable, View } from "react-native";
 import { AppText } from "@/components/ui/app-text";
 import { colors } from "@/constants/colors";
 import { sinkStyle } from "@/constants/press";
+import { useRequireAuth } from "@/hooks/use-require-auth";
 
 // Nhãn và icon của 4 tab, khóa là tên file (hoặc thư mục) trong src/app/(tabs)/
 const TABS = {
@@ -25,6 +26,7 @@ type TabName = keyof typeof TABS;
 // Expo Router gọi hàm này và truyền vào: state (tab nào đang mở), emitter (phát sự kiện),
 // navigateToTab (chuyển tab), insets (khoảng cần chừa cho thanh vuốt của iPhone).
 export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const requireAuth = useRequireAuth();
   const tabs = state.routes.map((route, index) => {
     const tab = TABS[route.name as TabName];
     const focused = index === state.index;
@@ -65,11 +67,11 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
     );
   });
 
-  // Nút Đăng tin chen vào giữa: không phải tab, bấm thì mở màn đăng tin đè lên
+  // Nút Đăng tin chen vào giữa: không phải tab, bấm thì mở màn đăng tin đè lên (khách thì mời đăng nhập)
   const postButton = (
     <Pressable
       key="dang-tin"
-      onPress={() => router.push("/dang-tin")}
+      onPress={() => requireAuth("post", () => router.push("/dang-tin"))}
       accessibilityRole="button"
       accessibilityLabel="Đăng tin"
     >

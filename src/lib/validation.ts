@@ -47,3 +47,29 @@ export function validateRegister(form: Record<RegisterField, string>) {
     confirmPassword: confirmPasswordError(form.password, form.confirmPassword),
   });
 }
+
+// Form Đăng tin (câu lỗi chép từ CreateProductDto và createProduct của backend)
+export type ListingDraft = {
+  imageCount: number;
+  title: string;
+  categoryId?: number;
+  condition?: string;
+  price: string; // chữ số đã bỏ dấu chấm
+  description: string;
+  provinceCode?: number;
+  wardCode?: number;
+};
+
+export function validateListing(draft: ListingDraft) {
+  const errors: Partial<Record<"images" | "title" | "categoryId" | "condition" | "price" | "description" | "provinceCode" | "wardCode", string>> = {};
+  if (draft.imageCount === 0) errors.images = "Vui lòng tải lên ít nhất 1 ảnh sản phẩm";
+  if (!draft.title.trim()) errors.title = "Tiêu đề không được để trống";
+  if (!draft.categoryId) errors.categoryId = "Danh mục không được để trống";
+  if (!draft.condition) errors.condition = "Tình trạng sản phẩm không được để trống";
+  if (!draft.price) errors.price = "Giá không được để trống";
+  else if (Number(draft.price) < 1) errors.price = "Giá phải lớn hơn 0";
+  if (!draft.description.trim()) errors.description = "Mô tả không được để trống";
+  if (!draft.provinceCode) errors.provinceCode = "Tỉnh/thành phố không được để trống";
+  if (!draft.wardCode) errors.wardCode = "Phường/xã không được để trống";
+  return errors;
+}

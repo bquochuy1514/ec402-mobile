@@ -644,3 +644,29 @@ Component mới khác: `SelectChip` (`ui/`): chip bấm được, có kiểu đa
 - `Pressable` lồng trong thẻ (thẻ cũng là `Pressable` mở tin): bấm trúng nút trong thì nút trong nhận, thẻ không mở tin. Giống `event.stopPropagation()` bên web nhưng React Native tự làm: phần tử trong cùng được ưu tiên nhận chạm.
 
 Component mới: `EmptyState` (`layout/`): sticker icon dán nghiêng, tiêu đề, lời nhắn, nút. Dùng lại cho các màn trống sau (30a–c).
+
+## 16. Đăng tin (đợt 1)
+
+`src/app/dang-tin.tsx` (màn 11b), mở bằng nút + giữa thanh tab. Khách bấm + thì mở màn 28 Mời đăng nhập (`useRequireAuth("post", …)` trong `tab-bar.tsx`).
+
+**Dữ liệu khi mở màn** (4 lần `useApi`, chạy song song):
+- `getProfile`: hồ sơ **mới nhất** từ backend (không dùng bản trong `useAuth`, vì người dùng có thể vừa sửa hồ sơ bên web).
+- `getMyMembership` (`src/lib/membership.ts`): tên gói, số ảnh tối đa mỗi tin, số chỗ đăng tin đã dùng → dòng "Gói Miễn phí · tối đa 3 ảnh/tin · đang dùng 2/3 chỗ đăng tin".
+- `getCategories`, `getProvinces` (`src/lib/locations.ts`, tỉnh kèm phường).
+
+**Form:** mỗi ô một `useState`, giống form React bên web. Bấm Gửi duyệt thì `validateListing` (`src/lib/validation.ts`) kiểm tra trên máy trước, lỗi hiện đỏ dưới từng ô; gõ lại ô nào thì xóa lỗi ô đó. Ô giá tự thêm dấu chấm khi gõ (`formatPriceInput`), gửi đi thì bỏ dấu chấm.
+
+**Ảnh** (`components/listing-form/photo-picker.tsx`, thư viện `expo-image-picker`):
+- Bấm "Thêm ảnh" → `Alert.alert` có 2 nút: Chụp ảnh / Chọn từ thư viện (hộp chọn có sẵn của iOS).
+- Camera phải xin quyền (`requestCameraPermissionsAsync`); thư viện ảnh thì iOS tự mở khung chọn riêng, không cần xin.
+- Ảnh chưa tải lên ngay, chỉ giữ `uri` (đường dẫn file trên máy). Ảnh đầu là ảnh bìa; bấm ảnh khác để đặt làm bìa, ✕ để xóa.
+
+**Gửi ảnh lên backend** (`createProduct` trong `src/lib/products.ts`): dùng `FormData` (multipart) như web. Khác web: React Native không có `File`, mỗi ảnh là object `{ uri, name, type }`; thư viện mạng của React Native tự đọc file từ `uri` để gửi. Backend nhận bằng `FilesInterceptor('images')` rồi đẩy lên Cloudinary.
+
+**Khung chọn** (`components/listing-form/picker-sheet.tsx`): dùng `<Modal>` có sẵn của React Native (`presentationStyle="pageSheet"`: thẻ trượt lên, vuốt xuống để đóng) thay vì một route riêng như bảng Bộ lọc. Lý do: chọn xong trả thẳng về `useState` của form, không phải nhét cả form (có ảnh) vào tham số đường dẫn. Danh mục dùng lại `CategoryBrowser` (ẩn dòng "Chọn cả…" vì backend chỉ nhận danh mục con); tỉnh, phường dùng `ListPickerSheet` có ô tìm không dấu (`normalizeText`). Tỉnh lấy sẵn từ hồ sơ; đổi tỉnh thì phải chọn lại phường.
+
+**Hồ sơ người bán** (`profile-gate-dialog.tsx`, màn 13): backend chỉ cho đăng tin khi có số điện thoại, khu vực, mật khẩu (`assertSellerProfileComplete`). App kiểm tra trước bằng `isSellerProfileComplete`: thiếu thì hiện hộp ngay khi mở màn, và lại hiện khi bấm Gửi duyệt. "Hoàn thiện hồ sơ" tạm mở trang `/ca-nhan` của web Fleazo bằng `expo-web-browser` (app chưa có màn Sửa hồ sơ); đóng trình duyệt thì tải lại hồ sơ.
+
+**Gửi xong:** hộp "Đã gửi duyệt" rồi đóng màn. Lỗi backend: theo từng ô (`errors`), hồ sơ thiếu (`INCOMPLETE_SELLER_PROFILE`, mở lại hộp 13), hết chỗ đăng tin (`LISTING_LIMIT_REACHED`, hiện câu của backend trên nút).
+
+Đợt 2: Lưu nháp, trợ lý AI (12a/b), hỏi "Bỏ tin đang viết?" (29c) khi bấm ✕.

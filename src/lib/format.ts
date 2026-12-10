@@ -14,6 +14,12 @@ export function formatPrice(price: number | string): string {
   return `${new Intl.NumberFormat("vi-VN").format(Number(price))}đ`;
 }
 
+// Ô nhập giá: chỉ giữ chữ số rồi thêm dấu chấm hàng nghìn khi đang gõ: "45000" → "45.000"
+export function formatPriceInput(text: string): string {
+  const digits = text.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  return digits ? new Intl.NumberFormat("vi-VN").format(Number(digits)) : "";
+}
+
 // Giữ tối đa 1 chữ số thập phân, dấu phẩy kiểu Việt Nam: 1.25 → "1,3", 2.0 → "2"
 function trimDecimal(value: number): string {
   return (Math.round(value * 10) / 10).toString().replace(".", ",");
@@ -42,4 +48,14 @@ export function shortWardName(wardName: string): string {
 // Tên tỉnh/thành ngắn: "Thành phố Hồ Chí Minh" → "TP. Hồ Chí Minh", "Tỉnh Bình Dương" → "Bình Dương"
 export function shortProvinceName(provinceName: string): string {
   return provinceName.replace(/^Thành phố\s+/, "TP. ").replace(/^Tỉnh\s+/, "");
+}
+
+// Bỏ dấu và chữ hoa để tìm không dấu: "Phường Linh Trung" → "phuong linh trung"
+export function normalizeText(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
 }

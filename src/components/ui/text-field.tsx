@@ -11,11 +11,23 @@ type TextFieldProps = Omit<TextInputProps, "style"> & {
   error?: string; // có lỗi: viền đỏ, dòng dưới hiện lỗi
   helper?: string; // gợi ý dưới ô khi không có lỗi
   password?: boolean; // ô mật khẩu: ẩn chữ, có nút 👁 để xem
+  suffix?: string; // chữ cố định cuối ô, ví dụ "đ" ở ô giá
 };
 
 // Ô nhập có nhãn (component "Input" trong Figma): 3 trạng thái thường / đang gõ / lỗi.
 // Nhận thêm mọi prop của TextInput (value, onChangeText, keyboardType…), giống <input> bên web.
-export function TextField({ label, error, helper, password, onFocus, onBlur, ...inputProps }: TextFieldProps) {
+// multiline: ô nhiều dòng (component "Textarea" trong Figma), cao tối thiểu 120, chữ bắt đầu từ trên.
+export function TextField({
+  label,
+  error,
+  helper,
+  password,
+  suffix,
+  onFocus,
+  onBlur,
+  ...inputProps
+}: TextFieldProps) {
+  const multiline = inputProps.multiline === true;
   const [focused, setFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -25,7 +37,9 @@ export function TextField({ label, error, helper, password, onFocus, onBlur, ...
   return (
     <View className="gap-1">
       <AppText variant="label-s">{label}</AppText>
-      <View className={`h-[50px] flex-row items-center rounded-md bg-surface px-4 ${border}`}>
+      <View
+        className={`flex-row rounded-md bg-surface px-4 ${multiline ? "min-h-[120px] py-3" : "h-[50px] items-center"} ${border}`}
+      >
         <TextInput
           {...inputProps}
           secureTextEntry={password && !showPassword}
@@ -40,8 +54,10 @@ export function TextField({ label, error, helper, password, onFocus, onBlur, ...
             onBlur?.(e);
           }}
           // Không dùng lineHeight cho TextInput: iOS sẽ lệch chữ khỏi giữa ô
-          className="h-full flex-1 font-vietnam text-[15px] text-primary"
+          textAlignVertical={multiline ? "top" : undefined} // Android: chữ ô nhiều dòng bắt đầu từ trên
+          className={`flex-1 font-vietnam text-[15px] text-primary ${multiline ? "min-h-[96px]" : "h-full"}`}
         />
+        {suffix && <AppText className="ml-2 text-secondary">{suffix}</AppText>}
         {password && (
           <Pressable
             onPress={() => setShowPassword((v) => !v)}
