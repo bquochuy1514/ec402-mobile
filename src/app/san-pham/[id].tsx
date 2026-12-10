@@ -5,8 +5,8 @@ import { HeartIcon } from "phosphor-react-native/src/icons/Heart";
 import { MapPinIcon } from "phosphor-react-native/src/icons/MapPin";
 import { ShareNetworkIcon } from "phosphor-react-native/src/icons/ShareNetwork";
 import { ShieldCheckIcon } from "phosphor-react-native/src/icons/ShieldCheck";
-import { Fragment, useCallback } from "react";
-import { ScrollView, Share, View } from "react-native";
+import { Fragment, useCallback, useState } from "react";
+import { Pressable, ScrollView, Share, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ListingGallery } from "@/components/listing-detail/listing-gallery";
@@ -17,20 +17,35 @@ import { IconButton } from "@/components/ui/icon-button";
 import { TextButton } from "@/components/ui/text-button";
 import { colors } from "@/constants/colors";
 import { WEB_URL } from "@/constants/links";
-import { hardShadow } from "@/constants/shadow";
+import { shrinkStyle, sinkStyle } from "@/constants/press";
 import { useApi } from "@/hooks/use-api";
+import { useAuth } from "@/hooks/use-auth";
+import { useRequireAuth } from "@/hooks/use-require-auth";
 import { formatPrice, shortProvinceName, shortWardName, timeAgo } from "@/lib/format";
-import { CONDITION_LABELS, getProduct, type ProductDetail } from "@/lib/products";
+import { CONDITION_LABELS, getProduct, saveProduct, unsaveProduct, type ProductDetail } from "@/lib/products";
 
 // Màn chi tiết tin (màn 02 trong Figma). Đường dẫn /san-pham/12, giống web Fleazo.
 // [id] trong tên thư mục là tham số động, giống app/san-pham/[id]/page.tsx bên Next.js.
+//
+// key = người đang đăng nhập: vừa đăng nhập (hay đăng xuất) thì React dựng lại màn từ đầu và tải lại tin,
+// để "đã lưu chưa" (isSaved) đúng với người đang dùng. Đổi key là cách React "reset" một component.
 export default function ProductDetailScreen() {
+  const { user } = useAuth();
+  return <ProductDetailContent key={user?.id ?? "khach"} />;
+}
+
+function ProductDetailContent() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const requireAuth = useRequireAuth();
 
   // Hàm tải phụ thuộc id nên bọc useCallback: id không đổi thì hàm không đổi, useApi không gọi lại
   const fetchProduct = useCallback(() => getProduct(Number(id)), [id]);
   const { data: product, error, loading, reload } = useApi(fetchProduct);
+
+  // Trạng thái lưu do người dùng vừa bấm, đè lên số liệu tải về (null = chưa bấm lần nào).
+  // Đổi ngay trên màn rồi mới gọi API ("cập nhật lạc quan"); API lỗi thì trả lại như cũ.
+  const [savedOverride, setSavedOverride] = useState<boolean | null>(null);
 
   // Nút quay lại luôn hiện, kể cả khi đang tải hay bị lỗi
   const backButton = <IconButton icon={CaretLeftIcon} label="Quay lại" onPress={() => router.back()} />;
@@ -60,6 +75,20 @@ export default function ProductDetailScreen() {
     Share.share({
       message: `${product.title} - ${formatPrice(product.price)}\n${WEB_URL}/san-pham/${product.id}`,
     });
+
+  const saved = savedOverride ?? product.isSaved;
+  // Số người lưu: cộng/trừ 1 nếu trạng thái vừa bấm khác với lúc tải về
+  const saveCount = product.saveCount + (saved === product.isSaved ? 0 : saved ? 1 : -1);
+
+  const toggleSave = async () => {
+    const next = !saved;
+    setSavedOverride(next);
+    try {
+      await (next ? saveProduct(product.id) : unsaveProduct(product.id));
+    } catch {
+      setSavedOverride(!next); // lỗi (mạng, hoặc tin của chính mình): trả tim về như cũ
+    }
+  };
 
   // Mở màn xem ảnh ở đúng ảnh vừa bấm
   const openImage = (index: number) =>
@@ -100,7 +129,7 @@ export default function ProductDetailScreen() {
           </View>
         </View>
 
-        <DetailsTable product={product} />
+        <DetailsTable product={product} saveCount={saveCount} />
 
         <View className="gap-2 px-4">
           <AppText variant="heading-m">Mô tả</AppText>
@@ -120,29 +149,57 @@ export default function ProductDetailScreen() {
         </View>
       </ScrollView>
 
-      {/* Thanh dưới cố định. Hai nút cần đăng nhập: tạm chưa bấm được, nối khi làm phần đăng nhập. */}
+      {/* Thanh dưới cố định. Hai nút cần tài khoản: là khách thì mở màn Mời đăng nhập */}
       <View
         className="flex-row items-center gap-3 border-t-bold border-strong bg-surface px-4 pt-3"
         style={{ paddingBottom: Math.max(insets.bottom - 4, 12) }}
       >
-        <View className="h-12 w-12 items-center justify-center rounded-md border-bold border-strong bg-surface">
-          <HeartIcon size={22} weight="bold" color={colors.textPrimary} />
-        </View>
-        <View
-          className="h-[52px] flex-1 items-center justify-center rounded-md border-bold border-strong bg-primary"
-          style={hardShadow}
+        <Pressable
+          onPress={() => requireAuth("save", toggleSave)}
+          accessibilityRole="button"
+          accessibilityLabel={saved ? "Bỏ lưu tin" : "Lưu tin"}
+          accessibilityState={{ selected: saved }}
         >
-          <AppText variant="label-m" className="text-on-primary">
-            Nhắn người bán
-          </AppText>
-        </View>
+          {({ pressed }) => (
+            <View
+              className={`h-12 w-12 items-center justify-center rounded-md border-bold border-strong ${
+                pressed ? "bg-sunken" : "bg-surface"
+              }`}
+              style={shrinkStyle(pressed)}
+            >
+              {/* Đã lưu: tim tô kín màu cam */}
+              <HeartIcon
+                size={22}
+                weight={saved ? "fill" : "bold"}
+                color={saved ? colors.bgPrimary : colors.textPrimary}
+              />
+            </View>
+          )}
+        </Pressable>
+        {/* Đã đăng nhập: chưa làm gì, chờ làm phần chat */}
+        <Pressable
+          onPress={() => requireAuth("chat", () => {})}
+          accessibilityRole="button"
+          className="flex-1"
+        >
+          {({ pressed }) => (
+            <View
+              className="h-[52px] items-center justify-center rounded-md border-bold border-strong bg-primary"
+              style={sinkStyle(pressed)}
+            >
+              <AppText variant="label-m" className="text-on-primary">
+                Nhắn người bán
+              </AppText>
+            </View>
+          )}
+        </Pressable>
       </View>
     </View>
   );
 }
 
 // Bảng thông tin: mỗi dòng một nhãn và giá trị, ngăn bằng vạch đứt
-function DetailsTable({ product }: { product: ProductDetail }) {
+function DetailsTable({ product, saveCount }: { product: ProductDetail; saveCount: number }) {
   const { category } = product;
   const rows = [
     { label: "Tình trạng", value: CONDITION_LABELS[product.condition] },
@@ -150,8 +207,8 @@ function DetailsTable({ product }: { product: ProductDetail }) {
     { label: "Khu vực", value: `${product.wardName}, ${product.provinceName}` },
   ];
   // Chưa ai lưu thì bỏ dòng này
-  if (product.saveCount > 0) {
-    rows.push({ label: "Đã có", value: `${product.saveCount} người lưu tin này` });
+  if (saveCount > 0) {
+    rows.push({ label: "Đã có", value: `${saveCount} người lưu tin này` });
   }
 
   return (

@@ -7,7 +7,7 @@ type FieldErrors<T extends string> = Partial<Record<T, string>>;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function emailError(email: string) {
+export function emailError(email: string) {
   if (!email.trim()) return "Email không được để trống";
   if (!EMAIL_PATTERN.test(email.trim())) return "Email phải có định dạng hợp lệ";
 }

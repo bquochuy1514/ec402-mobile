@@ -15,9 +15,10 @@ import { resendOtp, type LoginField } from "@/lib/auth";
 import { validateLogin } from "@/lib/validation";
 
 // Màn Đăng nhập (màn 07). Mở từ tab Tài khoản hoặc từ màn Mời đăng nhập.
-// Tham số: email (điền sẵn), verified=1 (vừa xác thực tài khoản xong ở màn OTP).
+// Tham số: email (điền sẵn), verified=1 (vừa xác thực tài khoản xong ở màn OTP),
+// reset=1 (vừa đặt lại mật khẩu xong).
 export default function LoginScreen() {
-  const params = useLocalSearchParams<{ email?: string; verified?: string }>();
+  const params = useLocalSearchParams<{ email?: string; verified?: string; reset?: string }>();
   const { signIn } = useAuth();
   const close = useCloseAuth();
 
@@ -94,9 +95,13 @@ export default function LoginScreen() {
         <AppText className="text-secondary">Chào bạn quay lại chợ!</AppText>
       </View>
 
-      {params.verified === "1" && (
+      {(params.verified === "1" || params.reset === "1") && (
         <View className="rounded-md border-thin border-strong bg-sunken px-3 py-2.5">
-          <AppText variant="body-s">Xác thực xong! Đăng nhập để bắt đầu nhé.</AppText>
+          <AppText variant="body-s">
+            {params.reset === "1"
+              ? "Đổi mật khẩu xong! Đăng nhập bằng mật khẩu mới nhé."
+              : "Xác thực xong! Đăng nhập để bắt đầu nhé."}
+          </AppText>
         </View>
       )}
 
@@ -128,7 +133,12 @@ export default function LoginScreen() {
         textContentType="password"
         onSubmitEditing={submit}
       />
-      {/* "Quên mật khẩu?" làm ở đợt sau */}
+      <View className="items-end">
+        <TextButton
+          label="Quên mật khẩu?"
+          onPress={() => router.push({ pathname: "/quen-mat-khau", params: { email: email.trim() } })}
+        />
+      </View>
 
       {errors.message && <AppText className="text-danger">{errors.message}</AppText>}
       {unverified && (

@@ -442,7 +442,11 @@ Stack gốc mở cả nhóm `(auth)` với `presentation: "modal"`: trượt t�
 
 Đóng cụm và quay về đúng màn đang xem (ví dụ đang xem tin thì quay lại tin đó):
 - `router.back()` ở màn đầu cụm: tự đóng cả cụm.
-- Đăng nhập xong hoặc bấm "Để sau" (`useCloseAuth`): `router.dismissAll()` lùi về màn đầu cụm (nếu đang ở màn sau), rồi `router.back()` đóng cả cụm. (Bản đầu dùng `navigation.getParent()?.goBack()` bị lỗi màn trắng: trong Expo Router, `getParent()` có thể trỏ ra khung điều hướng ngoài cùng, nơi không có gì để quay lại.)
+- Đăng nhập xong hoặc bấm "Để sau" (`useCloseAuth`): `navigation.getParent()` là Stack gốc, `goBack()` ở đó gỡ nguyên cụm, về đúng màn trước đó. (Bản thử `dismissAll()` rồi `back()` bị nhảy về trang chủ: `back()` thứ hai chạy trong lịch sử tab, lùi từ tab Tài khoản về tab Khám phá.) Nếu không còn màn nào bên dưới thì `router.replace("/")` về trang chủ.
+
+Lỗi màn trắng chấm than đỏ khi bấm "Để sau" (terminal in `The action 'GO_BACK' was not handled by any navigator`): Expo Go tải lại app trong lúc đang ở màn Đăng nhập thì app **mở thẳng vào màn đó**, Stack gốc chỉ có mỗi cụm `(auth)`, `back()` không có chỗ quay về. Sửa hai lớp:
+- `export const unstable_settings = { anchor: "(tabs)" }` trong `src/app/_layout.tsx`: "neo" 4 tab luôn nằm dưới cùng Stack gốc, mở thẳng vào màn nào thì bên dưới vẫn có tab.
+- `useCloseAuth` kiểm `canGoBack()` của Stack gốc trước khi `goBack()`.
 - `router.dismissTo("/dang-nhap")`: lùi về màn Đăng nhập nếu có trong cụm, không có thì thay màn hiện tại bằng nó (dùng ở "Đã có tài khoản? Đăng nhập" và sau khi xác thực OTP).
 
 ### Luồng đăng ký
@@ -488,10 +492,6 @@ Nút gửi luôn bấm được (không làm mờ chờ điền đủ): bấm m�
 | `AuthScreen` | `auth/` | Khung chung: nền giấy, cuộn được, tự chừa chỗ khi bàn phím hiện |
 | `OtpInput`, `PasswordRules` | `auth/` | Ô mã 6 số; danh sách điều kiện mật khẩu |
 
-### Chưa làm (đợt 2)
-
-Quên mật khẩu (10a–c), màn Mời đăng nhập (28) và nối nút ♥ / "Nhắn người bán" vào đó. Đăng nhập Google để sau, cần sửa backend. Tab Tài khoản hiện là bản tạm (tên, email, nút Đăng xuất).
-
 ### Hiệu ứng khi nhấn nút (và một bẫy của NativeWind)
 
 Bản đầu viết `<Pressable className="…" style={({ pressed }) => …}>` như ví dụ của React Native. Với NativeWind, khi có `className` thì **style dạng hàm bị bỏ qua**: nút tròn mất kích thước (mũi tên quay lại bè ngang hoặc teo nhỏ), mất hiệu ứng nhấn, nút bị tắt cũng không mờ đi.
@@ -512,3 +512,57 @@ Hiệu ứng dùng chung ở `src/constants/press.ts`:
 | Nút tròn, nút viền, thẻ tin | `shrinkStyle`: co nhẹ còn 95%, nền tối đi |
 | Chữ bấm được (`TextButton`: "Đăng ký", "Gửi lại", "Thử lại", "Để sau") | Chữ mờ đi |
 | Tab dưới | Hiện nền viên thuốc sau icon |
+
+## 13. Đăng nhập đợt 2: quên mật khẩu, mời đăng nhập, lưu tin
+
+### Quên mật khẩu: 3 màn, email đi qua tham số
+
+```
+src/app/(auth)/
+  quen-mat-khau.tsx              10a  nhập email     → POST /auth/forgot-password
+  quen-mat-khau/nhap-ma.tsx      10b  nhập mã 6 số   → POST /auth/verify-forgot-otp
+  quen-mat-khau/mat-khau-moi.tsx 10c  mật khẩu mới   → POST /auth/reset-password
+```
+
+Mỗi bước `router.push({ pathname, params: { email } })` sang bước sau. Backend tự nhớ email nào đã nhập đúng mã, nên bước 3 chỉ cần gửi email + mật khẩu mới, không cần token. Xong thì `router.dismissTo("/dang-nhap", { email, reset: "1" })`: lùi qua cả 3 màn về Đăng nhập, email điền sẵn, hiện "Đổi mật khẩu xong!". Muốn gửi lại mã thì gọi lại bước 1 (backend không có API gửi lại riêng).
+
+`StepBar` (thư mục `auth/`): 3 vạch, bước đã qua tô cam, dòng "Bước 2/3 · Nhập mã".
+
+### Một phần thân OTP cho hai màn
+
+Màn 09 (xác thực tài khoản) và 10b (quên mật khẩu) giống nhau, chỉ khác câu chữ và API. Phần chung tách thành `OtpStep` (`src/components/auth/otp-step.tsx`): phong bì, ô mã, đếm ngược, nút Xác nhận, "Gửi lại". Màn nào dùng thì truyền vào:
+
+```tsx
+<OtpStep
+  email={email}
+  subtitle="Mã đặt lại mật khẩu đã gửi tới"
+  onVerify={async (code) => { await verifyForgotOtp(email, code); router.push(...) }}
+  onResend={() => forgotPassword(email)}
+/>
+```
+
+`onVerify` gặp lỗi thì cứ ném ra (`throw`), `OtpStep` bắt lại và hiện chữ đỏ. Giống truyền hàm xử lý vào component con bên React web, chỉ khác là hàm `async`.
+
+### Màn Mời đăng nhập (28) và `useRequireAuth`
+
+Khách bấm nút cần tài khoản (♥, "Nhắn người bán", sau này là Đăng tin) thì hiện khung trượt từ dưới lên, màn đang xem vẫn thấy mờ phía sau.
+
+- `src/app/moi-dang-nhap.tsx`, Stack gốc mở với `presentation: "transparentModal"`: nền màn trong suốt, màn phía dưới không bị gỡ. Lớp tối và khung trượt tự vẽ; bấm lớp tối = "Để sau".
+- Trượt lên bằng `Animated` (có sẵn trong React Native): giá trị `translateY` bắt đầu 500 rồi `Animated.spring` về 0 (nảy nhẹ). `useNativeDriver: true` đẩy hiệu ứng xuống luồng native nên mượt.
+- Tham số `reason` (`chat` / `save` / `post`) đổi icon và tiêu đề.
+- Bấm "Đăng nhập": `router.replace("/dang-nhap")` **thay** màn 28 bằng cụm đăng nhập. Đăng nhập xong hay "Để sau" thì về thẳng tin đang xem, không quay lại khung mời.
+
+Hook `useRequireAuth` (`src/hooks/use-require-auth.ts`) gom việc "đã đăng nhập thì làm, chưa thì mời":
+
+```tsx
+const requireAuth = useRequireAuth();
+<Pressable onPress={() => requireAuth("save", toggleSave)} />
+```
+
+### Lưu tin (nút ♥ ở màn chi tiết)
+
+`POST` / `DELETE /products/:id/save`. Bấm là tim đổi ngay (tô kín màu cam), số "N người lưu tin này" cộng/trừ 1, rồi mới gọi API; lỗi thì trả lại như cũ. Cách này gọi là **cập nhật lạc quan** (optimistic update): người dùng không phải chờ mạng.
+
+Backend chỉ biết tin "đã lưu chưa" (`isSaved`) khi request có token. Khách mở tin rồi đăng nhập từ màn 28 thì phải tải lại tin. Cách làm: màn bọc nội dung trong `<ProductDetailContent key={user?.id ?? "khach"} />`. **Đổi `key` là React dựng lại component từ đầu** (state mới, `useApi` tải lại): cách "reset" một component quen thuộc bên React web.
+
+Chưa làm: "Nhắn người bán" khi đã đăng nhập (chờ phần chat), tab Đã lưu, Đăng nhập Google.

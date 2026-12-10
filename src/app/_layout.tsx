@@ -18,6 +18,10 @@ import { useEffect } from "react";
 
 import { AuthProvider } from "@/providers/auth-provider";
 
+// Màn "neo" của Stack gốc: luôn có 4 tab nằm dưới cùng. Nhờ vậy dù app mở thẳng vào màn khác
+// (Expo Go tải lại khi đang ở màn Đăng nhập, mở bằng link…), đóng màn đó vẫn quay về tab.
+export const unstable_settings = { anchor: "(tabs)" };
+
 // Giữ màn chờ cho tới khi font nạp xong, tránh chữ nháy từ font hệ thống sang font Fleazo.
 // Gọi ở ngoài component để chạy ngay khi app mở.
 SplashScreen.preventAutoHideAsync();
@@ -62,6 +66,11 @@ export default function RootLayout() {
         />
         {/* Đăng nhập, đăng ký, xác thực: cả cụm trượt từ dưới lên, vuốt xuống để đóng ("Để sau") */}
         <Stack.Screen name="(auth)" options={{ presentation: "modal" }} />
+        {/* Mời đăng nhập: nền trong suốt để thấy màn phía sau, hiện dần; khung trượt tự vẽ trong màn */}
+        <Stack.Screen
+          name="moi-dang-nhap"
+          options={{ presentation: "transparentModal", animation: "fade" }}
+        />
       </Stack>
     </AuthProvider>
   );

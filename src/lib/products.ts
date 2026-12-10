@@ -80,3 +80,12 @@ export async function getProduct(id: number): Promise<ProductDetail> {
   const { data } = await api.get<ProductDetail>(`/products/${id}`);
   return data;
 }
+
+// Lưu / bỏ lưu tin (cần đăng nhập). Không lưu được tin của chính mình.
+export async function saveProduct(id: number) {
+  await api.post(`/products/${id}/save`);
+}
+
+export async function unsaveProduct(id: number) {
+  await api.delete(`/products/${id}/save`);
+}

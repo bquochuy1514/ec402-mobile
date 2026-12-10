@@ -62,3 +62,24 @@ export async function getProfile() {
 
 // Thời gian sống của mã OTP (backend: 5 phút)
 export const OTP_TTL_SECONDS = 5 * 60;
+
+// Quên mật khẩu, 3 bước. Backend tự nhớ email nào đã nhập đúng mã, bước 3 không cần token.
+// POST /auth/forgot-password: gửi mã 6 số tới email (gọi lại để gửi mã mới)
+export async function forgotPassword(email: string) {
+  const { data } = await api.post<MessageResponse>("/auth/forgot-password", { email });
+  return data;
+}
+
+// POST /auth/verify-forgot-otp: kiểm tra mã, đúng thì được phép đặt mật khẩu mới
+export async function verifyForgotOtp(email: string, codeOtp: string) {
+  const { data } = await api.post<MessageResponse>("/auth/verify-forgot-otp", { email, codeOtp });
+  return data;
+}
+
+export type ResetPasswordField = "password" | "confirmPassword";
+
+// POST /auth/reset-password: đặt mật khẩu mới (chỉ chạy sau khi verifyForgotOtp thành công)
+export async function resetPassword(payload: { email: string; password: string; confirmPassword: string }) {
+  const { data } = await api.post<MessageResponse>("/auth/reset-password", payload);
+  return data;
+}
