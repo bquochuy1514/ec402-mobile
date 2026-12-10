@@ -140,13 +140,34 @@ export async function createProduct(form: ProductForm, images: LocalImage[]) {
   Object.entries(form).forEach(([key, value]) => {
     if (value !== undefined && value !== "") body.append(key, String(value));
   });
+  appendImages(body, images);
+  const { data } = await api.post<Product>("/products", body, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+}
+
+// Gắn ảnh trên máy vào FormData dưới tên "images" (backend: FilesInterceptor('images'))
+function appendImages(body: FormData, images: LocalImage[]) {
   images.forEach((image, index) => {
     const type = image.mimeType ?? "image/jpeg";
     const name = image.fileName ?? `anh-${index + 1}.${type.split("/")[1] ?? "jpg"}`;
     // `as unknown as Blob`: kiểu FormData của TypeScript chỉ biết Blob, React Native nhận thêm dạng { uri, name, type }
     body.append("images", { uri: image.uri, name, type } as unknown as Blob);
   });
-  const { data } = await api.post<Product>("/products", body, {
+}
+
+// Trợ lý AI chỉ xem tối đa 3 ảnh đầu (backend: MAX_IMAGES_FOR_AI_SUGGEST)
+export const MAX_IMAGES_FOR_AI = 3;
+
+export type ListingSuggestion = { title: string; description: string; categoryId: number };
+
+// POST /products/listing-assistant/suggest: backend chuyển ảnh sang dịch vụ fleazo-ai (Gemini),
+// nhận lại tiêu đề, danh mục con, mô tả nháp. Tình trạng và giá AI không đoán.
+export async function suggestListing(images: LocalImage[]) {
+  const body = new FormData();
+  appendImages(body, images.slice(0, MAX_IMAGES_FOR_AI));
+  const { data } = await api.post<ListingSuggestion>("/products/listing-assistant/suggest", body, {
     headers: { "Content-Type": "multipart/form-data" },
   });
   return data;

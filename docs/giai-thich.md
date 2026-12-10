@@ -669,4 +669,19 @@ Component mới: `EmptyState` (`layout/`): sticker icon dán nghiêng, tiêu đ�
 
 **Gửi xong:** hộp "Đã gửi duyệt" rồi đóng màn. Lỗi backend: theo từng ô (`errors`), hồ sơ thiếu (`INCOMPLETE_SELLER_PROFILE`, mở lại hộp 13), hết chỗ đăng tin (`LISTING_LIMIT_REACHED`, hiện câu của backend trên nút).
 
-Đợt 2: Lưu nháp, trợ lý AI (12a/b), hỏi "Bỏ tin đang viết?" (29c) khi bấm ✕.
+Đợt 2: xem mục 17. Lưu nháp làm cùng màn Tin của tôi.
+
+## 17. Đăng tin đợt 2: trợ lý AI, hỏi trước khi bỏ tin
+
+**Trợ lý AI** (thẻ vàng `ai-assist-card.tsx`, khung `ai-assist-sheet.tsx`):
+- Đường đi của ảnh: app → `POST /products/listing-assistant/suggest` (backend NestJS) → dịch vụ **fleazo-ai** (Python, gọi Gemini) → backend trả `{ title, description, categoryId }` về app. App không gọi thẳng Gemini: khóa API nằm ở server, không lộ trong app.
+- Chỉ gửi 3 ảnh đầu (`MAX_IMAGES_FOR_AI`, khớp backend). Chưa có ảnh thì báo dưới mục ảnh, không gọi.
+- Khung là `<Modal transparent>` chứa `BottomSheet`. Modal đóng thì phần bên trong bị gỡ, nên mỗi lần mở là một lượt gọi mới.
+- Đang chờ (12a): `setInterval` đổi số `tick` mỗi 600ms; viền cam và chấm cam chạy theo `tick` cho thấy app vẫn đang làm.
+- **Hủy / Thử lại:** mỗi lượt gọi có số `attempt`. Kết quả về thì lưu kèm số lượt; chỉ hiện nếu đúng lượt hiện tại. Hủy (khung bị gỡ) hay Thử lại (lượt mới) thì cờ `cancelled` trong `useEffect` bỏ qua kết quả cũ. Backend vẫn chạy nốt, app chỉ không dùng.
+- **Dùng gợi ý** (12b): điền đè tiêu đề, mô tả, danh mục (chỉ nhận danh mục con). Tình trạng và giá người dùng tự chọn.
+- Chạy trên máy: phải bật fleazo-ai (`uvicorn app.main:app --reload` trong `fleazo-ai/`), không thì backend báo "AI đang bận, vui lòng thử lại sau."
+
+**Bỏ tin đang viết (29c):** bấm ✕ khi form đã có nội dung thì hỏi; form trống thì đóng luôn. Nút "Viết tiếp" (an toàn) và "Bỏ tin" (chữ đỏ, `Button variant="danger-ghost"`). Khi có Lưu nháp thì "Viết tiếp" đổi thành "Lưu nháp" như Figma.
+
+Component mới dùng chung: `Dialog` (`layout/dialog.tsx`), hộp thoại giữa màn có sticker icon; hộp 13 và 29c đều dùng, sau này dùng cho 29a (Đánh dấu đã bán), 29b (Hủy tin).

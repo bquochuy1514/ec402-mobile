@@ -5,12 +5,12 @@ import { LockKeyIcon } from "phosphor-react-native/src/icons/LockKey";
 import { MapPinIcon } from "phosphor-react-native/src/icons/MapPin";
 import { PhoneIcon } from "phosphor-react-native/src/icons/Phone";
 import { StorefrontIcon } from "phosphor-react-native/src/icons/Storefront";
-import { Modal, Pressable, View } from "react-native";
+import { View } from "react-native";
 
+import { Dialog } from "@/components/layout/dialog";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { colors } from "@/constants/colors";
-import { hardShadow } from "@/constants/shadow";
 import type { User } from "@/lib/auth";
 import { shortProvinceName, shortWardName } from "@/lib/format";
 
@@ -35,56 +35,36 @@ export function ProfileGateDialog({ visible, user, onComplete, onClose }: Profil
       : null;
 
   return (
-    // transparent: Modal không tự vẽ nền, màn Đăng tin vẫn thấy mờ phía sau
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View className="flex-1 items-center justify-center px-6">
-        <Pressable
-          className="absolute inset-0"
-          style={{ backgroundColor: `${colors.textPrimary}80` }}
-          onPress={onClose}
-          accessibilityLabel="Đóng"
+    <Dialog
+      visible={visible}
+      icon={StorefrontIcon}
+      title="Sắp đăng được rồi!"
+      message="Trước khi gửi duyệt, bạn cần điền đủ vài thông tin để người mua liên hệ và tin tưởng bạn."
+      onClose={onClose}
+    >
+      <View className="rounded-[12px] border-bold border-strong bg-surface">
+        <CheckRow icon={PhoneIcon} title="Số điện thoại" done={!!user.phone} note={user.phone ?? "Chưa có"} />
+        <CheckRow
+          icon={MapPinIcon}
+          title="Khu vực (tỉnh, phường)"
+          done={user.provinceCode !== null && user.wardCode !== null}
+          note={area ?? "Chưa có"}
+          divider
         />
-        <View
-          className="w-full gap-4 rounded-[20px] border-bold border-strong bg-page px-5 pb-5 pt-6"
-          style={hardShadow}
-        >
-          {/* Sticker trang trí dán nghiêng */}
-          <View
-            className="h-[68px] w-[68px] items-center justify-center rounded-[18px] border-bold border-strong bg-primary"
-            style={{ transform: [{ rotate: "-4deg" }] }}
-          >
-            <StorefrontIcon size={36} weight="bold" color={colors.textOnPrimary} />
-          </View>
-          <AppText variant="heading-l">Sắp đăng được rồi!</AppText>
-          <AppText className="text-secondary">
-            Trước khi gửi duyệt, bạn cần điền đủ vài thông tin để người mua liên hệ và tin tưởng bạn.
-          </AppText>
-
-          <View className="rounded-[12px] border-bold border-strong bg-surface">
-            <CheckRow icon={PhoneIcon} title="Số điện thoại" done={!!user.phone} note={user.phone ?? "Chưa có"} />
-            <CheckRow
-              icon={MapPinIcon}
-              title="Khu vực (tỉnh, phường)"
-              done={user.provinceCode !== null && user.wardCode !== null}
-              note={area ?? "Chưa có"}
-              divider
-            />
-            <CheckRow
-              icon={LockKeyIcon}
-              title="Mật khẩu đăng nhập"
-              done={user.hasPassword}
-              note={user.hasPassword ? "Đã đặt" : "Bạn vào bằng Google, cần đặt thêm"}
-              divider
-            />
-          </View>
-
-          <View className="gap-1">
-            <Button label="Hoàn thiện hồ sơ" onPress={onComplete} />
-            <Button label="Để sau" variant="ghost" onPress={onClose} />
-          </View>
-        </View>
+        <CheckRow
+          icon={LockKeyIcon}
+          title="Mật khẩu đăng nhập"
+          done={user.hasPassword}
+          note={user.hasPassword ? "Đã đặt" : "Bạn vào bằng Google, cần đặt thêm"}
+          divider
+        />
       </View>
-    </Modal>
+
+      <View className="gap-1">
+        <Button label="Hoàn thiện hồ sơ" onPress={onComplete} />
+        <Button label="Để sau" variant="ghost" onPress={onClose} />
+      </View>
+    </Dialog>
   );
 }
 

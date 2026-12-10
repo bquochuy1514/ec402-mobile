@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
+import { PencilSimpleIcon } from "phosphor-react-native/src/icons/PencilSimple";
 import { TagIcon } from "phosphor-react-native/src/icons/Tag";
 import { XIcon } from "phosphor-react-native/src/icons/X";
 import { useState } from "react";
@@ -7,6 +8,9 @@ import { Alert, ScrollView, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CategoryBrowser } from "@/components/categories/category-browser";
+import { Dialog } from "@/components/layout/dialog";
+import { AiAssistCard } from "@/components/listing-form/ai-assist-card";
+import { AiAssistSheet } from "@/components/listing-form/ai-assist-sheet";
 import { ListPickerSheet, PickerSheetFrame } from "@/components/listing-form/picker-sheet";
 import { PhotoPicker } from "@/components/listing-form/photo-picker";
 import { isSellerProfileComplete, ProfileGateDialog } from "@/components/listing-form/profile-gate-dialog";
@@ -29,6 +33,7 @@ import {
   CONDITION_HINTS,
   CONDITION_LABELS,
   createProduct,
+  type ListingSuggestion,
   type LocalImage,
   type ProductCondition,
   type ProductFormField,
@@ -39,8 +44,8 @@ type Place = { code: number; name: string };
 type Sheet = "category" | "province" | "ward" | null;
 
 // Màn Đăng tin (11b), mở bằng nút + giữa thanh tab (chỉ khi đã đăng nhập). Nằm ngoài (tabs) nên che thanh tab.
-// Đợt 1: ảnh, thông tin món đồ, chỗ hẹn gặp, Gửi duyệt, hộp hồ sơ thiếu (13).
-// Đợt 2 (chưa làm): Lưu nháp, trợ lý AI (12a/b), hỏi trước khi bỏ tin đang viết (29c).
+// Gồm: ảnh, trợ lý AI (12a/b), thông tin món đồ, chỗ hẹn gặp, Gửi duyệt, hộp hồ sơ thiếu (13),
+// hỏi trước khi bỏ tin đang viết (29c). Lưu nháp làm cùng màn Tin của tôi.
 export default function PostScreen() {
   const insets = useSafeAreaInsets();
 
@@ -64,6 +69,8 @@ export default function PostScreen() {
   const [addressDetail, setAddressDetail] = useState("");
 
   const [sheet, setSheet] = useState<Sheet>(null);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
   const [gateDismissed, setGateDismissed] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<ProductFormField, string>>>({});
   const [formMessage, setFormMessage] = useState<string>();
@@ -80,6 +87,42 @@ export default function PostScreen() {
 
   // Gõ lại vào ô nào thì xóa lỗi của ô đó
   const clearError = (field: ProductFormField) => setErrors((e) => ({ ...e, [field]: undefined }));
+
+  // Form đã có gì chưa: có thì bấm ✕ phải hỏi trước, trống thì đóng luôn
+  const hasContent =
+    images.length > 0 ||
+    !!title.trim() ||
+    !!categoryId ||
+    !!condition ||
+    !!price ||
+    !!description.trim() ||
+    !!pickedProvince ||
+    !!ward ||
+    !!addressDetail.trim();
+  const close = () => (hasContent ? setDiscardOpen(true) : router.back());
+
+  // Trợ lý AI cần ảnh để xem: chưa có ảnh thì báo ngay dưới mục ảnh, không gọi AI
+  const openAi = () => {
+    if (images.length === 0) {
+      setErrors((e) => ({ ...e, images: "Thêm ít nhất 1 ảnh để AI xem nha" }));
+      return;
+    }
+    setAiOpen(true);
+  };
+
+  // "Dùng gợi ý": điền đè cả 3 ô (người dùng đã xem trước ở khung 12b).
+  // Danh mục chỉ nhận nếu là danh mục con, vì backend không cho đăng vào danh mục gốc.
+  const applySuggestion = (suggestion: ListingSuggestion) => {
+    setTitle(suggestion.title);
+    setDescription(suggestion.description);
+    if (categories.data && categoryPath(categories.data, suggestion.categoryId)?.child) {
+      setCategoryId(suggestion.categoryId);
+      clearError("categoryId");
+    }
+    clearError("title");
+    clearError("description");
+    setAiOpen(false);
+  };
 
   // Mở trang hồ sơ trên web Fleazo (app chưa có màn Sửa hồ sơ). Trình duyệt đóng lại thì tải lại hồ sơ.
   const completeProfile = async () => {
@@ -150,7 +193,7 @@ export default function PostScreen() {
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-page">
       <View className="flex-row items-center gap-3 px-4 pb-2 pt-2">
-        <IconButton icon={XIcon} label="Đóng" onPress={() => router.back()} />
+        <IconButton icon={XIcon} label="Đóng" onPress={close} />
         <AppText variant="heading-m" className="flex-1">
           Đăng tin
         </AppText>
@@ -181,6 +224,8 @@ export default function PostScreen() {
             clearError("images");
           }}
         />
+
+        <AiAssistCard onPress={openAi} />
 
         <View className="gap-2.5">
           <AppText variant="title-s">Thông tin món đồ</AppText>
@@ -360,6 +405,36 @@ export default function PostScreen() {
         }}
         onClose={() => setSheet(null)}
       />
+
+      <AiAssistSheet
+        visible={aiOpen}
+        images={images}
+        categories={categories.data}
+        onApply={applySuggestion}
+        onClose={() => setAiOpen(false)}
+      />
+
+      {/* 29c: chưa có Lưu nháp nên nút an toàn là "Viết tiếp"; làm Lưu nháp thì đổi lại như Figma */}
+      <Dialog
+        visible={discardOpen}
+        icon={PencilSimpleIcon}
+        rotate="-5deg"
+        title="Bỏ tin đang viết?"
+        message="Những gì bạn vừa điền sẽ mất."
+        onClose={() => setDiscardOpen(false)}
+      >
+        <View className="gap-1">
+          <Button label="Viết tiếp" onPress={() => setDiscardOpen(false)} />
+          <Button
+            label="Bỏ tin"
+            variant="danger-ghost"
+            onPress={() => {
+              setDiscardOpen(false);
+              router.back();
+            }}
+          />
+        </View>
+      </Dialog>
 
       {user && (
         <ProfileGateDialog

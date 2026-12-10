@@ -5,11 +5,13 @@ import { colors } from "@/constants/colors";
 import { shrinkStyle, sinkStyle } from "@/constants/press";
 
 // 3 kiểu nút trong Figma (component "Button"):
-// primary = nền cam có bóng đổ, secondary = nền giấy viền mực, ghost = chỉ có chữ cam
+// primary = nền cam có bóng đổ, secondary = nền giấy viền mực, ghost = chỉ có chữ cam, danger-ghost = chữ đỏ
 const VARIANTS = {
   primary: { box: "border-bold border-strong bg-primary", pressedBox: "", text: "text-on-primary", spinner: colors.textOnPrimary },
   secondary: { box: "border-bold border-strong", pressedBox: "bg-sunken", text: "text-primary", spinner: colors.textPrimary },
   ghost: { box: "", pressedBox: "bg-sunken", text: "text-accent", spinner: colors.textAccent },
+  // Chữ đỏ, cho việc không hoàn tác được trong hộp xác nhận (Bỏ tin, Hủy tin…)
+  "danger-ghost": { box: "", pressedBox: "bg-sunken", text: "text-danger", spinner: colors.textAccent },
 } as const;
 
 type ButtonProps = {
