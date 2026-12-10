@@ -706,3 +706,30 @@ Màn `src/app/goi-thanh-vien.tsx` (24) và `src/app/goi-thanh-vien/ket-qua.tsx` 
 **Khác web:** web chuyển cả trang sang PayOS rồi PayOS chuyển về trang `/goi-thanh-vien?membership=success`. App không phải trang web nên phải gửi thêm `returnUrl` (backend chỉ nhận địa chỉ bắt đầu bằng `exp://`, `exps://`, `ec402mobile://` để không bị lợi dụng chuyển hướng sang trang lạ); web không gửi nên chạy y như cũ.
 
 **Mã kiểm tra lượt:** màn kết quả dùng `round` (bấm "Kiểm tra lại" là lượt mới) và `setTimeout` nối tiếp; rời màn thì `clearTimeout` + cờ `cancelled` dừng hỏi.
+
+## 19. Tài khoản và Tin của tôi (đợt 1)
+
+**Màn 17 Tài khoản** (`src/app/(tabs)/tai-khoan.tsx`): thẻ hồ sơ, sticker gói thành viên (bấm để mở màn Gói), nhóm Hoạt động (Tin của tôi, kèm nhãn "N chờ duyệt"), nhóm Hồ sơ (Sửa hồ sơ, kèm nhãn còn thiếu gì: "Thiếu SĐT", "Thiếu khu vực", "Chưa đặt mật khẩu"), nút Đăng xuất.
+- Các dòng chưa có màn (Xem trang của tôi, Đánh giá tôi đã viết, Đổi mật khẩu) đang ẩn. Sửa hồ sơ tạm mở trang `/ca-nhan` của web.
+- Màn gọi 3 API cùng lúc: `GET /users/profile` (hồ sơ mới nhất, vì có thể vừa sửa trên web), `GET /membership/me`, `GET /products/me` (đếm tin chờ duyệt).
+- Phần đã đăng nhập tách thành component `AccountContent` bọc `key={user.id}`: đổi tài khoản thì React dựng lại từ đầu, không lẫn số liệu của người trước.
+
+**Hook `useReloadOnFocus`** (`src/hooks/use-reload-on-focus.ts`): gom cách "quay lại màn thì tải lại lặng lẽ" (đã viết tay ở Đã lưu, Đăng tin) thành một hook. Bên trong là `useFocusEffect` của Expo Router: giống `useEffect` nhưng chạy mỗi lần màn hiện ra; lần đầu bỏ qua vì `useApi` đã tự tải. Web Next.js không có khái niệm này vì rời trang là trang bị gỡ; trên app, màn cũ vẫn nằm dưới ngăn xếp nên phải tự tải lại khi quay về.
+
+**Màn 20 Tin của tôi** (`src/app/tin-cua-toi.tsx`, thẻ ở `src/components/my-listings/my-listing-card.tsx`):
+- Tải một lần tối đa 100 tin (`GET /products/me?limit=100`), rồi **đếm và lọc ngay trên máy** bằng `useMemo` (giống `useMemo` bên React web). Bấm chip đổi danh sách tức thì, không gọi API lại.
+- Mỗi thẻ có nhãn trạng thái (màu theo Figma), dòng phụ đổi theo trạng thái ("12 lượt lưu · còn 18 ngày", "gửi 2 giờ trước", "bán ngày 08/11"…), khung báo đang chờ duyệt bản sửa, khung lý do từ chối.
+- Nút theo trạng thái, đúng đường backend cho phép (`PATCH /products/:id/status`):
+
+| Trạng thái | Nút |
+|---|---|
+| Đang bán | Hủy tin, Đánh dấu đã bán |
+| Chờ duyệt | Hủy tin |
+| Nháp | Hủy tin, Gửi duyệt |
+| Bị từ chối | Đăng tin mới (backend không cho hủy tin bị từ chối) |
+| Đã bán, Hết hạn, Đã hủy | không có |
+
+- Hủy tin và Đánh dấu đã bán không hoàn tác được nên hỏi lại bằng hộp 29a/29b (`Dialog`). Gửi duyệt bị chặn (hết chỗ, hồ sơ thiếu) thì hiện câu lỗi của backend kèm nút "Nâng cấp gói" hoặc "Hoàn thiện hồ sơ".
+- Chỉ thẻ Đang bán bấm được (mở chi tiết tin), vì backend chỉ cho xem chi tiết tin đang hiển thị.
+- Đăng tin xong, form hỏi "Xem ở Tin của tôi" hay "Đóng". Nếu form được mở từ Tin của tôi (tham số `from=tin-cua-toi`) thì chỉ quay lại.
+- Nút Sửa và Lưu nháp làm ở đợt 2.

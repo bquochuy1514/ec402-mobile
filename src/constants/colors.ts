@@ -9,4 +9,5 @@ export const colors = {
   success: "#3E5C46", // moss600, dấu tích đạt điều kiện
   borderDefault: "#6B5A48", // ink600, viền thường của ô nhập
   bgPrimary: "#B04A1A", // clay500, nền/viền cam (ví dụ viền ảnh nhỏ đang chọn)
+  danger: "#B23A2E", // brick600, chữ/icon việc nguy hiểm (Đăng xuất, Hủy tin)
 } as const;

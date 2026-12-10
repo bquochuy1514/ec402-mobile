@@ -6,6 +6,7 @@ import { View } from "react-native";
 
 import { AppText } from "@/components/ui/app-text";
 import { colors } from "@/constants/colors";
+import { initials } from "@/lib/format";
 import type { ProductDetail } from "@/lib/products";
 
 // Thẻ người bán ở màn chi tiết: ảnh đại diện, tên, trường, số sao.
@@ -58,12 +59,4 @@ export function SellerCard({ seller }: { seller: ProductDetail["seller"] }) {
       <CaretRightIcon size={20} weight="bold" color={colors.textPrimary} />
     </View>
   );
-}
-
-// Chữ cái đầu của họ và tên cuối: "Trần Minh Anh" → "TA"
-function initials(fullName: string): string {
-  const words = fullName.trim().split(/\s+/);
-  const first = words[0]?.[0] ?? "";
-  const last = words.length > 1 ? words[words.length - 1][0] : "";
-  return (first + last).toUpperCase();
 }

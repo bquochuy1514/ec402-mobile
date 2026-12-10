@@ -172,3 +172,42 @@ export async function suggestListing(images: LocalImage[]) {
   });
   return data;
 }
+
+// ===== Tin của tôi (người bán xem tin của chính mình, mọi trạng thái) =====
+
+export type ProductStatus = "DRAFT" | "PENDING" | "ACTIVE" | "REJECTED" | "SOLD" | "EXPIRED" | "BANNED" | "CANCELLED";
+
+// Tên trạng thái hiện trên chip và nhãn (theo Figma màn 20)
+export const STATUS_LABELS: Record<ProductStatus, string> = {
+  ACTIVE: "Đang bán",
+  PENDING: "Chờ duyệt",
+  DRAFT: "Nháp",
+  REJECTED: "Bị từ chối",
+  SOLD: "Đã bán",
+  EXPIRED: "Hết hạn",
+  CANCELLED: "Đã hủy",
+  BANNED: "Bị khóa",
+};
+
+export type MyProduct = Product & {
+  status: ProductStatus;
+  saveCount: number;
+  expiresAt: string | null; // hạn hiển thị (chỉ có khi đã được duyệt)
+  rejectedReason: string | null;
+  updatedAt: string;
+  revision: { id: number; updatedAt: string } | null; // có = đang chờ duyệt bản sửa
+};
+
+// GET /products/me: tin của chính mình, mọi trạng thái, mới nhất trước.
+// Tải một lần tối đa 100 tin rồi đếm, lọc theo trạng thái ngay trên máy (sinh viên hiếm khi đăng nhiều hơn).
+export async function getMyProducts() {
+  const { data } = await api.get<Paginated<MyProduct>>("/products/me", { params: { limit: 100 } });
+  return data.data;
+}
+
+// PATCH /products/:id/status: người bán đổi trạng thái. Backend chỉ cho:
+// Nháp → Chờ duyệt (Gửi duyệt) hoặc Đã hủy; Chờ duyệt → Đã hủy; Đang bán → Đã bán hoặc Đã hủy.
+export async function updateProductStatus(id: number, status: "PENDING" | "SOLD" | "CANCELLED") {
+  const { data } = await api.patch<Product>(`/products/${id}/status`, { status });
+  return data;
+}

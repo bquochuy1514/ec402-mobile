@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { CaretRightIcon } from "phosphor-react-native/src/icons/CaretRight";
 import { PencilSimpleIcon } from "phosphor-react-native/src/icons/PencilSimple";
@@ -50,6 +50,8 @@ type Sheet = "category" | "province" | "ward" | null;
 // Gồm: ảnh, trợ lý AI (12a/b), thông tin món đồ, chỗ hẹn gặp, Gửi duyệt, hộp hồ sơ thiếu (13),
 // hỏi trước khi bỏ tin đang viết (29c). Lưu nháp làm cùng màn Tin của tôi.
 export default function PostScreen() {
+  // from = "tin-cua-toi": mở từ màn Tin của tôi, đăng xong chỉ cần quay lại màn đó
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const insets = useSafeAreaInsets();
 
   // Dữ liệu cần khi mở màn. Hồ sơ lấy mới từ backend (không dùng bản trong useAuth)
@@ -190,9 +192,23 @@ export default function PostScreen() {
         },
         images,
       );
-      Alert.alert("Đã gửi duyệt", "Tin sẽ hiển thị công khai sau khi được duyệt.", [
-        { text: "OK", onPress: () => router.back() },
-      ]);
+      if (from === "tin-cua-toi") {
+        Alert.alert("Đã gửi duyệt", "Tin sẽ hiển thị công khai sau khi được duyệt.", [
+          { text: "OK", onPress: () => router.back() },
+        ]);
+      } else {
+        // Hỏi có muốn xem tin vừa đăng ở Tin của tôi không: đóng form rồi mở màn đó
+        Alert.alert("Đã gửi duyệt", "Tin sẽ hiển thị công khai sau khi được duyệt.", [
+          { text: "Đóng", style: "cancel", onPress: () => router.back() },
+          {
+            text: "Xem ở Tin của tôi",
+            onPress: () => {
+              router.back();
+              router.push("/tin-cua-toi");
+            },
+          },
+        ]);
+      }
     } catch (err) {
       const parsed = parseApiError<ProductFormField>(err);
       if (parsed.errorCode === "INCOMPLETE_SELLER_PROFILE") {

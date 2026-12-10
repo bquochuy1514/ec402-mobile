@@ -74,6 +74,7 @@ export default function RootLayout() {
         {/* Bộ lọc tìm kiếm: cũng là khung trượt trên nền trong suốt; Chọn danh mục trượt lên đè lên nó */}
         <Stack.Screen name="bo-loc" options={{ presentation: "transparentModal", animation: "fade" }} />
         <Stack.Screen name="chon-danh-muc" options={{ presentation: "modal" }} />
+        <Stack.Screen name="tin-cua-toi" />
         <Stack.Screen name="goi-thanh-vien" />
         {/* Màn kết quả thanh toán: tắt vuốt lùi để không lỡ tay quay lại màn chọn gói khi đang xác nhận */}
         <Stack.Screen name="goi-thanh-vien/ket-qua" options={{ gestureEnabled: false }} />

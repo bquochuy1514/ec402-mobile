@@ -66,3 +66,11 @@ export function formatDate(dateString: string): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
+
+// Chữ tắt cho avatar khi chưa có ảnh: "Minh Khoa" → "MK"
+export function initials(fullName: string): string {
+  const words = fullName.trim().split(/\s+/);
+  const first = words[0]?.[0] ?? "";
+  const last = words.length > 1 ? words[words.length - 1][0] : "";
+  return (first + last).toUpperCase();
+}

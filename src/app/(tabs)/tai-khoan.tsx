@@ -1,48 +1,232 @@
+import { Image } from "expo-image";
 import { router } from "expo-router";
-import { View } from "react-native";
+import * as WebBrowser from "expo-web-browser";
+import type { Icon } from "phosphor-react-native";
+import { CaretRightIcon } from "phosphor-react-native/src/icons/CaretRight";
+import { CrownSimpleIcon } from "phosphor-react-native/src/icons/CrownSimple";
+import { GraduationCapIcon } from "phosphor-react-native/src/icons/GraduationCap";
+import { PencilSimpleIcon } from "phosphor-react-native/src/icons/PencilSimple";
+import { SignOutIcon } from "phosphor-react-native/src/icons/SignOut";
+import { TagIcon } from "phosphor-react-native/src/icons/Tag";
+import { useCallback, type ReactNode } from "react";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
+import { colors } from "@/constants/colors";
+import { WEB_URL } from "@/constants/links";
+import { shrinkStyle } from "@/constants/press";
+import { useApi } from "@/hooks/use-api";
 import { useAuth } from "@/hooks/use-auth";
+import { useReloadOnFocus } from "@/hooks/use-reload-on-focus";
+import { getProfile, type User } from "@/lib/auth";
+import { initials } from "@/lib/format";
+import { getMyMembership } from "@/lib/membership";
+import { getMyProducts } from "@/lib/products";
 
-// Tab Tài khoản, bản tạm để thử đăng nhập/đăng xuất và mở Gói thành viên. Màn 17 đầy đủ làm sau.
+// Tab Tài khoản (màn 17). Khách thấy lời mời đăng nhập; đã đăng nhập thì thấy hồ sơ, gói, các mục.
+// Các dòng chưa có màn (Xem trang của tôi, Đánh giá tôi đã viết, Đổi mật khẩu) tạm ẩn, làm tới đâu hiện tới đó.
 export default function AccountScreen() {
-  const { user, isLoading, signOut } = useAuth();
+  const { user, isLoading } = useAuth();
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-page">
-      <View className="gap-4 px-4 pt-4">
-        <AppText variant="heading-l">Tài khoản</AppText>
+      {isLoading ? null : user ? (
+        // key: đổi tài khoản thì dựng lại màn từ đầu, không lẫn số liệu của người trước
+        <AccountContent key={user.id} user={user} />
+      ) : (
+        <View className="gap-4 px-4 pt-4">
+          <AppText variant="heading-l">Tài khoản</AppText>
+          <AppText className="text-secondary">
+            Xem tin thì thoải mái. Còn nhắn tin, lưu tin hay đăng tin thì cần tài khoản Fleazo nha.
+          </AppText>
+          <Button label="Đăng nhập" onPress={() => router.push("/dang-nhap")} />
+          <Button label="Tạo tài khoản mới" variant="secondary" onPress={() => router.push("/dang-ky")} />
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
 
-        {isLoading ? (
-          <AppText className="text-secondary">Đang tải…</AppText>
-        ) : user ? (
-          <>
-            <View className="gap-1 rounded-lg border-bold border-strong bg-surface p-4">
-              <AppText variant="title-s">{user.fullName}</AppText>
-              <AppText variant="body-s" className="text-secondary">
-                {user.email}
+function AccountContent({ user }: { user: User }) {
+  const { signOut } = useAuth();
+  // Hồ sơ tải lại từ backend: người dùng có thể vừa sửa trên web (SĐT, khu vực…)
+  const profile = useApi(getProfile);
+  const membership = useApi(getMyMembership);
+  const myProducts = useApi(getMyProducts);
+
+  // Quay lại tab (vừa đăng tin, mua gói, sửa hồ sơ…) thì tải lại lặng lẽ
+  const { reload: reloadProfile } = profile;
+  const { reload: reloadMembership } = membership;
+  const { reload: reloadProducts } = myProducts;
+  const reloadAll = useCallback(
+    (options?: { silent?: boolean }) => {
+      reloadProfile(options);
+      reloadMembership(options);
+      reloadProducts(options);
+    },
+    [reloadProfile, reloadMembership, reloadProducts],
+  );
+  useReloadOnFocus(useCallback(() => reloadAll({ silent: true }), [reloadAll]));
+
+  const me = profile.data ?? user;
+  const plan = membership.data?.plan;
+  const activeCount = membership.data?.activeListingsCount ?? 0;
+  const pendingCount = myProducts.data?.filter((p) => p.status === "PENDING").length ?? 0;
+  const missing = missingProfileLabel(me);
+
+  // Sửa hồ sơ tạm mở trang cá nhân của web (màn 18 của app làm ở đợt 2)
+  const editProfile = () => WebBrowser.openBrowserAsync(`${WEB_URL}/ca-nhan`);
+
+  return (
+    <ScrollView
+      contentContainerClassName="gap-4 px-4 pb-32 pt-4"
+      refreshControl={
+        <RefreshControl
+          refreshing={profile.refreshing || membership.refreshing || myProducts.refreshing}
+          onRefresh={() => reloadAll()}
+        />
+      }
+    >
+      <AppText variant="heading-l">Tài khoản</AppText>
+
+      {/* Thẻ hồ sơ */}
+      <View className="flex-row items-center gap-3.5 rounded-lg border-bold border-strong bg-surface p-3.5">
+        <View className="h-[60px] w-[60px] items-center justify-center overflow-hidden rounded-full border-bold border-strong bg-sunken">
+          {me.avatar ? (
+            <Image source={me.avatar} contentFit="cover" style={{ width: "100%", height: "100%" }} />
+          ) : (
+            <AppText variant="label-m">{initials(me.fullName)}</AppText>
+          )}
+        </View>
+        <View className="flex-1 gap-[3px]">
+          <AppText variant="heading-m" numberOfLines={1}>
+            {me.fullName}
+          </AppText>
+          {me.university ? (
+            <View className="flex-row items-center gap-1.5">
+              <GraduationCapIcon size={16} weight="bold" color={colors.textSecondary} />
+              <AppText variant="body-s" numberOfLines={1} className="flex-shrink text-secondary">
+                {me.university.name}
               </AppText>
             </View>
-            <Button
-              label="Gói thành viên"
-              variant="secondary"
-              onPress={() => router.push({ pathname: "/goi-thanh-vien", params: { from: "tai-khoan" } })}
-            />
-            {/* Đăng xuất không hỏi xác nhận (quy ước Hộp xác nhận trong AGENTS.md) */}
-            <Button label="Đăng xuất" variant="secondary" onPress={signOut} />
-          </>
-        ) : (
-          <>
-            <AppText className="text-secondary">
-              Xem tin thì thoải mái. Còn nhắn tin, lưu tin hay đăng tin thì cần tài khoản Fleazo nha.
+          ) : (
+            <AppText variant="body-s" numberOfLines={1} className="text-secondary">
+              {me.email}
             </AppText>
-            <Button label="Đăng nhập" onPress={() => router.push("/dang-nhap")} />
-            <Button label="Tạo tài khoản mới" variant="secondary" onPress={() => router.push("/dang-ky")} />
-          </>
-        )}
+          )}
+        </View>
       </View>
-    </SafeAreaView>
+
+      {/* Sticker gói thành viên: bấm cả khối để mở màn Gói thành viên */}
+      {plan && (
+        <Pressable
+          onPress={() => router.push({ pathname: "/goi-thanh-vien", params: { from: "tai-khoan" } })}
+          accessibilityRole="button"
+          accessibilityLabel={`Gói ${plan.name}. Nâng gói`}
+        >
+          {({ pressed }) => (
+            <View
+              className="flex-row items-center gap-3 rounded-[14px] border-bold border-strong bg-warning px-3.5 py-3"
+              style={shrinkStyle(pressed)}
+            >
+              <CrownSimpleIcon size={26} weight="bold" color={colors.textPrimary} />
+              <View className="flex-1 gap-0.5">
+                <AppText variant="hand-l">Gói {plan.name}</AppText>
+                <AppText variant="body-s">
+                  Đang dùng {activeCount}/{plan.maxActiveListings} chỗ đăng tin
+                </AppText>
+              </View>
+              <View className="rounded-full border-thin border-strong bg-surface px-3 py-[7px]">
+                <AppText variant="label-s">Nâng gói</AppText>
+              </View>
+            </View>
+          )}
+        </Pressable>
+      )}
+
+      <Section title="Hoạt động">
+        <MenuRow
+          icon={TagIcon}
+          label="Tin của tôi"
+          badge={pendingCount > 0 ? { text: `${pendingCount} chờ duyệt`, className: "bg-warning" } : undefined}
+          onPress={() => router.push("/tin-cua-toi")}
+        />
+      </Section>
+
+      <Section title="Hồ sơ">
+        <MenuRow
+          icon={PencilSimpleIcon}
+          label="Sửa hồ sơ"
+          badge={missing ? { text: missing, className: "bg-sunken" } : undefined}
+          onPress={editProfile}
+        />
+      </Section>
+
+      {/* Đăng xuất không hỏi xác nhận (quy ước Hộp xác nhận trong AGENTS.md) */}
+      <Pressable onPress={signOut} accessibilityRole="button">
+        {({ pressed }) => (
+          <View
+            className="flex-row items-center justify-center gap-2.5 rounded-[14px] border-thin border-default py-3"
+            style={shrinkStyle(pressed)}
+          >
+            <SignOutIcon size={20} weight="bold" color={colors.danger} />
+            <AppText variant="label-m" className="text-danger">
+              Đăng xuất
+            </AppText>
+          </View>
+        )}
+      </Pressable>
+    </ScrollView>
+  );
+}
+
+// Nhãn nhắc hồ sơ còn thiếu gì để đăng tin được (cùng điều kiện với hộp 13)
+function missingProfileLabel(user: User): string | null {
+  if (!user.phone) return "Thiếu SĐT";
+  if (user.provinceCode === null || user.wardCode === null) return "Thiếu khu vực";
+  if (!user.hasPassword) return "Chưa đặt mật khẩu";
+  return null;
+}
+
+// Nhóm mục có tiêu đề nhỏ viết hoa ("HOẠT ĐỘNG", "HỒ SƠ") và khung bo góc bọc các dòng
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View className="gap-2">
+      <AppText variant="label-s" className="uppercase text-muted">
+        {title}
+      </AppText>
+      <View className="overflow-hidden rounded-[14px] border-bold border-strong bg-surface">{children}</View>
+    </View>
+  );
+}
+
+type MenuRowProps = {
+  icon: Icon;
+  label: string;
+  badge?: { text: string; className: string }; // nhãn nhỏ bên phải, ví dụ "1 chờ duyệt"
+  onPress: () => void;
+};
+
+// Một dòng trong nhóm mục: icon, tên, nhãn (nếu có), mũi tên
+function MenuRow({ icon: IconComponent, label, badge, onPress }: MenuRowProps) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
+      {({ pressed }) => (
+        <View className={`flex-row items-center gap-3 px-3.5 py-[13px] ${pressed ? "bg-sunken" : ""}`}>
+          <IconComponent size={22} weight="bold" color={colors.textPrimary} />
+          <AppText variant="label-m" className="flex-1">
+            {label}
+          </AppText>
+          {badge && (
+            <View className={`rounded-[8px] px-2 py-0.5 ${badge.className}`}>
+              <AppText variant="label-s">{badge.text}</AppText>
+            </View>
+          )}
+          <CaretRightIcon size={18} weight="bold" color={colors.textPrimary} />
+        </View>
+      )}
+    </Pressable>
   );
 }

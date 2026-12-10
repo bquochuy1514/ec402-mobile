@@ -5,13 +5,15 @@ import { colors } from "@/constants/colors";
 import { shrinkStyle, sinkStyle } from "@/constants/press";
 
 // 3 kiểu nút trong Figma (component "Button"):
-// primary = nền cam có bóng đổ, secondary = nền giấy viền mực, ghost = chỉ có chữ cam, danger-ghost = chữ đỏ
+// primary = nền cam có bóng đổ, secondary = nền giấy viền mực, ghost = chỉ có chữ cam, danger-ghost = chữ đỏ,
+// danger = nền đỏ có bóng đổ (nút chính của hộp xác nhận việc nguy hiểm, ví dụ Hủy tin ở 29b)
 const VARIANTS = {
   primary: { box: "border-bold border-strong bg-primary", pressedBox: "", text: "text-on-primary", spinner: colors.textOnPrimary },
   secondary: { box: "border-bold border-strong", pressedBox: "bg-sunken", text: "text-primary", spinner: colors.textPrimary },
   ghost: { box: "", pressedBox: "bg-sunken", text: "text-accent", spinner: colors.textAccent },
   // Chữ đỏ, cho việc không hoàn tác được trong hộp xác nhận (Bỏ tin, Hủy tin…)
   "danger-ghost": { box: "", pressedBox: "bg-sunken", text: "text-danger", spinner: colors.textAccent },
+  danger: { box: "border-bold border-strong bg-danger", pressedBox: "", text: "text-on-danger", spinner: colors.textOnPrimary },
 } as const;
 
 type ButtonProps = {
@@ -40,7 +42,7 @@ export function Button({ label, onPress, variant = "primary", disabled, loading 
             pressed ? v.pressedBox : variant === "secondary" ? "bg-surface" : ""
           }`}
           style={[
-            variant === "primary" ? sinkStyle(pressed) : shrinkStyle(pressed),
+            variant === "primary" || variant === "danger" ? sinkStyle(pressed) : shrinkStyle(pressed),
             disabled && { opacity: 0.4 },
           ]}
         >
