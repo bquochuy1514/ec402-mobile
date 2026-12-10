@@ -736,7 +736,7 @@ Màn `src/app/goi-thanh-vien.tsx` (24) và `src/app/goi-thanh-vien/ket-qua.tsx` 
 
 ## 20. Sửa hồ sơ (màn 18)
 
-File `src/app/sua-ho-so.tsx`. Mở từ dòng "Sửa hồ sơ" ở tab Tài khoản, nút "Hoàn thiện hồ sơ" ở hộp 13 (form Đăng tin) và khi Gửi duyệt tin nháp bị báo hồ sơ thiếu. Hàm mở dùng chung: `openProfileEditor(user)` trong `src/components/listing-form/profile-gate-dialog.tsx`. Riêng khi hồ sơ **chỉ còn thiếu mật khẩu** (tài khoản Google) thì tạm mở trang web, tới khi có màn 19 Đặt mật khẩu.
+File `src/app/sua-ho-so.tsx`. Mở từ dòng "Sửa hồ sơ" ở tab Tài khoản, nút "Hoàn thiện hồ sơ" ở hộp 13 (form Đăng tin) và khi Gửi duyệt tin nháp bị báo hồ sơ thiếu. Hàm mở dùng chung: `openProfileEditor(user)` trong `src/components/listing-form/profile-gate-dialog.tsx`. Riêng khi hồ sơ **chỉ còn thiếu mật khẩu** (tài khoản Google) thì mở màn Đặt mật khẩu (19b, mục 21).
 
 **API (có sẵn ở backend, không phải sửa):**
 - `PUT /users/me`: họ tên, SĐT, trường (`universityId`), tỉnh/phường (mã và tên phải đi cùng nhau), địa chỉ chi tiết.
@@ -750,3 +750,17 @@ File `src/app/sua-ho-so.tsx`. Mở từ dòng "Sửa hồ sơ" ở tab Tài kho�
 **Lưu xong:** gọi `refreshUser()` mới thêm vào `AuthProvider` (lấy lại người dùng từ backend), nên mọi màn đang dùng `useAuth()` thấy thông tin mới ngay. Giống gọi lại `setUser` trong Context bên web.
 
 **Rời màn khi chưa lưu:** so form hiện tại với giá trị ban đầu (`dirty`). Còn thay đổi thì nút ← hỏi "Bỏ thay đổi?" (`Dialog`), và **tắt vuốt lùi** bằng `<Stack.Screen options={{ gestureEnabled: !dirty }} />` đặt ngay trong màn: Expo Router cho một màn tự đổi tùy chọn của chính nó trong lúc chạy.
+
+## 21. Đổi mật khẩu / Đặt mật khẩu (màn 19, 19b)
+
+Một file `src/app/doi-mat-khau.tsx` cho cả hai màn, chọn theo `user.hasPassword`:
+- **Có mật khẩu → 19 Đổi mật khẩu:** mật khẩu hiện tại, mật khẩu mới, nhập lại. Gọi `PUT /users/me/change-password`.
+- **Chưa có (tài khoản Google) → 19b Đặt mật khẩu:** chỉ mật khẩu và nhập lại, kèm ghi chú viết tay "Bạn đang vào bằng Google…". Gọi `POST /auth/set-initial-password`, xong `refreshUser()` để `hasPassword` thành `true`. Hiện app chưa có đăng nhập Google nên chưa ai thấy 19b; làm sẵn để khỏi phải mở web.
+
+Mở từ dòng "Đổi mật khẩu" (hoặc "Đặt mật khẩu") ở tab Tài khoản, và từ `openProfileEditor` khi hồ sơ chỉ còn thiếu mật khẩu.
+
+**Kiểm tra trên máy:** dùng lại `newPasswordError`, `confirmPasswordError` và khung điều kiện `PasswordRules` của màn Đăng ký. Sai mật khẩu hiện tại thì backend chỉ trả câu báo chung, app đặt câu đó dưới ô "Mật khẩu hiện tại" cho dễ thấy.
+
+**Xong:** báo "Đã đổi mật khẩu" rồi quay về, **vẫn giữ đăng nhập** (backend không thu hồi phiên, giống web).
+
+**"Quên mật khẩu?"** mở lại luồng quên mật khẩu 3 bước có sẵn (cụm `(auth)`, dạng modal), email điền sẵn. Bước cuối (`quen-mat-khau/mat-khau-moi.tsx`) giờ kiểm tra: đang đăng nhập thì không về màn Đăng nhập nữa, mà báo rồi gỡ **2 lớp** ở Stack gốc (cả cụm modal lẫn màn Đổi mật khẩu bên dưới) bằng `navigation.getParent()?.dispatch({ type: "POP", payload: { count: 2 } })`. `getParent()` là Stack gốc vì màn này nằm trong Stack riêng của cụm `(auth)`. Giống `history.go(-2)` bên web, nhưng đi theo ngăn xếp màn của app.

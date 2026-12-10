@@ -115,6 +115,22 @@ export async function getUniversities() {
   return data;
 }
 
+// Tên ô của form đổi/đặt mật khẩu, khớp ChangePasswordDto / SetInitialPasswordDto
+export type ChangePasswordField = "currentPassword" | "newPassword" | "confirmNewPassword";
+export type SetPasswordField = "password" | "confirmPassword";
+
+// PUT /users/me/change-password: đổi mật khẩu, cần mật khẩu hiện tại. Không thu hồi phiên đăng nhập.
+export async function changePassword(payload: { currentPassword: string; newPassword: string; confirmNewPassword: string }) {
+  const { data } = await api.put<MessageResponse>("/users/me/change-password", payload);
+  return data;
+}
+
+// POST /auth/set-initial-password: tài khoản Google chưa có mật khẩu thì đặt lần đầu, không cần mật khẩu cũ
+export async function setInitialPassword(payload: { password: string; confirmPassword: string }) {
+  const { data } = await api.post<MessageResponse>("/auth/set-initial-password", payload);
+  return data;
+}
+
 // Thời gian sống của mã OTP (backend: 5 phút)
 export const OTP_TTL_SECONDS = 5 * 60;
 

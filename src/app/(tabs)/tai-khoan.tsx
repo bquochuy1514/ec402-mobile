@@ -4,6 +4,7 @@ import type { Icon } from "phosphor-react-native";
 import { CaretRightIcon } from "phosphor-react-native/src/icons/CaretRight";
 import { CrownSimpleIcon } from "phosphor-react-native/src/icons/CrownSimple";
 import { GraduationCapIcon } from "phosphor-react-native/src/icons/GraduationCap";
+import { LockKeyIcon } from "phosphor-react-native/src/icons/LockKey";
 import { PencilSimpleIcon } from "phosphor-react-native/src/icons/PencilSimple";
 import { SignOutIcon } from "phosphor-react-native/src/icons/SignOut";
 import { TagIcon } from "phosphor-react-native/src/icons/Tag";
@@ -25,7 +26,7 @@ import { getMyMembership } from "@/lib/membership";
 import { getMyProducts } from "@/lib/products";
 
 // Tab Tài khoản (màn 17). Khách thấy lời mời đăng nhập; đã đăng nhập thì thấy hồ sơ, gói, các mục.
-// Các dòng chưa có màn (Xem trang của tôi, Đánh giá tôi đã viết, Đổi mật khẩu) tạm ẩn, làm tới đâu hiện tới đó.
+// Các dòng chưa có màn (Xem trang của tôi, Đánh giá tôi đã viết) tạm ẩn, làm tới đâu hiện tới đó.
 export default function AccountScreen() {
   const { user, isLoading } = useAuth();
 
@@ -159,6 +160,13 @@ function AccountContent({ user }: { user: User }) {
           badge={missing ? { text: missing, className: "bg-sunken" } : undefined}
           onPress={() => openProfileEditor(me)}
         />
+        {/* Tài khoản Google chưa có mật khẩu: dòng này là "Đặt mật khẩu" (màn 19b) */}
+        <MenuRow
+          icon={LockKeyIcon}
+          label={me.hasPassword ? "Đổi mật khẩu" : "Đặt mật khẩu"}
+          divider
+          onPress={() => router.push("/doi-mat-khau")}
+        />
       </Section>
 
       {/* Đăng xuất không hỏi xác nhận (quy ước Hộp xác nhận trong AGENTS.md) */}
@@ -204,14 +212,19 @@ type MenuRowProps = {
   label: string;
   badge?: { text: string; className: string }; // nhãn nhỏ bên phải, ví dụ "1 chờ duyệt"
   onPress: () => void;
+  divider?: boolean; // kẻ vạch phía trên, ngăn với dòng trước trong cùng nhóm
 };
 
 // Một dòng trong nhóm mục: icon, tên, nhãn (nếu có), mũi tên
-function MenuRow({ icon: IconComponent, label, badge, onPress }: MenuRowProps) {
+function MenuRow({ icon: IconComponent, label, badge, onPress, divider }: MenuRowProps) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
       {({ pressed }) => (
-        <View className={`flex-row items-center gap-3 px-3.5 py-[13px] ${pressed ? "bg-sunken" : ""}`}>
+        <View
+          className={`flex-row items-center gap-3 px-3.5 py-[13px] ${divider ? "border-t-thin border-default" : ""} ${
+            pressed ? "bg-sunken" : ""
+          }`}
+        >
           <IconComponent size={22} weight="bold" color={colors.textPrimary} />
           <AppText variant="label-m" className="flex-1">
             {label}

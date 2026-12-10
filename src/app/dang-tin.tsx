@@ -147,10 +147,10 @@ export default function PostScreen() {
 
   // Mở trang hồ sơ trên web Fleazo (app chưa có màn Sửa hồ sơ). Trình duyệt đóng lại thì tải lại hồ sơ.
   // "Hoàn thiện hồ sơ": mở màn Sửa hồ sơ; quay lại form thì hồ sơ tự tải lại (useFocusEffect ở trên)
-  const completeProfile = async () => {
+  const completeProfile = () => {
     if (!user) return;
     setGateDismissed(true);
-    await openProfileEditor(user);
+    openProfileEditor(user);
   };
 
   const submit = async () => {
