@@ -906,3 +906,12 @@ Backend sửa và push 2026-12-11 (commit `feat(auth): support Google login from
 - **Không tranh với vuốt chuyển ảnh:** cử chỉ kéo một ngón chỉ bật khi đang phóng to, và màn cha tắt `scrollEnabled` của `FlatList` lúc đó. Ảnh không còn được xem (`active = false`) thì tự thu về; nút ‹ › và ảnh nhỏ vẫn chuyển ảnh. Không có vuốt xuống để đóng, không kéo qua mép để sang ảnh kế (chốt 2026-12-11).
 
 **Avatar ở tab Tài khoản** (`src/components/layout/tab-bar.tsx`): đã đăng nhập thì thay icon bằng ảnh đại diện tròn 26px (chưa có ảnh thì chữ tắt), viền đậm khi tab đang mở. Lấy `user` từ `useAuth()`, nên đổi ảnh ở Sửa hồ sơ hay đăng xuất thì thanh tab tự đổi theo.
+
+## 29. "Đang xem quanh…" ở trang chủ (màn 01)
+
+- **Lấy khu vực:** chưa tự chọn thì lấy tỉnh trong hồ sơ (`user.provinceCode`, `user.provinceName`); khách hoặc hồ sơ chưa có tỉnh thì "Đang xem toàn quốc". Không hỏi vị trí điện thoại (tên tỉnh của iOS là tên trước sáp nhập 2025, khó khớp 34 tỉnh mới).
+- **Giá trị suy ra, không cần useEffect:** state `picked` chỉ giữ lựa chọn của người dùng (`undefined` = chưa chọn, `null` = toàn quốc). Khu vực đang xem = `picked` nếu đã chọn, không thì tính thẳng từ `user` mỗi lần render. Nhờ vậy đăng nhập/đăng xuất thì dòng này tự đổi, không phải "đồng bộ" state theo `user` (cách React khuyên: tính được thì đừng cất thêm state).
+- **Chỉ nhớ trong lúc app mở:** `picked` là state của màn Khám phá; tab này luôn được giữ nên lựa chọn còn khi đổi tab, tắt hẳn app thì về theo hồ sơ (chốt 2026-12-11).
+- **Lọc:** `fetchLatest` bọc `useCallback` phụ thuộc `provinceCode` → đổi tỉnh là hàm mới → `useApi` tự tải lại "Tin mới đăng". Mọi đường từ trang chủ sang màn kết quả ("Xem tất cả", danh mục, ô tìm kiếm, nút lọc) mang theo `provinceCode`, hiện thành chip có ✕ ở màn 03. Tỉnh chưa có tin thì hiện "Quanh … chưa có tin nào" kèm nút "Xem toàn quốc".
+- **Khung chọn:** dùng lại `ListPickerSheet`, dòng đầu "Toàn quốc". Danh sách tỉnh chỉ tải khi mở khung lần đầu (`getProvinces` có nhớ tạm).
+- Cùng lần này nối hai chỗ trước đó chưa bấm được: nút **"Hỏi AI"** mở Trợ lý AI (16); thẻ vàng **"Dọn phòng cuối kỳ?"** mở Đăng tin (đầu form có thẻ trợ lý AI), khách thì mời đăng nhập như nút +.
