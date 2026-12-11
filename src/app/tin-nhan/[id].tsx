@@ -2,14 +2,21 @@ import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { CaretLeftIcon } from "phosphor-react-native/src/icons/CaretLeft";
 import { ChecksIcon } from "phosphor-react-native/src/icons/Checks";
+import * as Clipboard from "expo-clipboard";
+import { ArrowBendUpLeftIcon } from "phosphor-react-native/src/icons/ArrowBendUpLeft";
+import { ArrowCounterClockwiseIcon } from "phosphor-react-native/src/icons/ArrowCounterClockwise";
 import { PaperPlaneRightIcon } from "phosphor-react-native/src/icons/PaperPlaneRight";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { XIcon } from "phosphor-react-native/src/icons/X";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Pressable, TextInput, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ChatAvatar } from "@/components/chat/chat-avatar";
 import { MessageBubble, type LocalMessage } from "@/components/chat/message-bubble";
+import { MessageMenu, type BubbleFrame } from "@/components/chat/message-menu";
+import { Dialog } from "@/components/layout/dialog";
 import { AppText } from "@/components/ui/app-text";
+import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { TextButton } from "@/components/ui/text-button";
 import { colors } from "@/constants/colors";
@@ -37,7 +44,7 @@ const SEND_TIMEOUT = 10000;
 type Row = { type: "day"; key: string; label: string } | { type: "message"; key: string; message: LocalMessage };
 
 // Màn Chat (15). Gửi/nhận tin realtime qua Socket.IO; tải tin cũ qua REST.
-// Nhấn giữ để trả lời/thu hồi (15b–c) làm ở đợt 2.
+// Nhấn giữ một tin: menu Trả lời / Sao chép / Thu hồi (15b); đang trả lời thì có thanh trích dẫn trên ô nhập (15c).
 export default function ChatScreen() {
   const params = useLocalSearchParams<Params>();
   const conversationId = Number(params.id);
@@ -58,6 +65,11 @@ export default function ChatScreen() {
   const [otherTyping, setOtherTyping] = useState(false);
   // Online theo câu trả lời của joinConversation và sự kiện userOnline/userOffline
   const [otherOnline, setOtherOnline] = useState<boolean>();
+  // Menu nhấn giữ: tin đang chọn + vị trí bong bóng của nó
+  const [menu, setMenu] = useState<{ message: LocalMessage; frame: BubbleFrame } | null>(null);
+  const [replyTo, setReplyTo] = useState<LocalMessage | null>(null); // tin đang trả lời (15c)
+  const [recallTarget, setRecallTarget] = useState<LocalMessage | null>(null); // tin chờ xác nhận thu hồi
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const typingRef = useRef(false); // mình đang báo "đang gõ"
   const stopTypingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -162,6 +174,8 @@ export default function ChatScreen() {
     };
 
     const onRecalled = ({ messageId }: { messageId: number }) => {
+      // Tin đang được trả lời vừa bị thu hồi: thanh trích dẫn cũng đổi theo
+      setReplyTo((r) => (r?.id === messageId ? { ...r, isRecalled: true } : r));
       setMessages((prev) =>
         prev.map((m) => {
           if (m.id === messageId) return { ...m, isRecalled: true };
@@ -234,6 +248,7 @@ export default function ChatScreen() {
       conversationId,
       content: message.content,
       ...(message.productId && { productId: message.productId }),
+      ...(message.replyToId && { replyToId: message.replyToId }),
     });
     // Quá lâu chưa thấy tin trả về thì đánh dấu lỗi để người dùng bấm gửi lại
     setTimeout(() => {
@@ -256,8 +271,9 @@ export default function ChatScreen() {
       conversationId,
       senderId: myId,
       productId: attachProduct,
-      replyToId: null,
-      replyTo: null,
+      // Đang trả lời: gắn tin được trích để bong bóng tạm cũng hiện trích dẫn
+      replyToId: replyTo?.id ?? null,
+      replyTo: replyTo ?? null,
       content,
       isRead: false,
       isRecalled: false,
@@ -266,6 +282,7 @@ export default function ChatScreen() {
     };
     setMessages((prev) => [...prev, temp]);
     setText("");
+    setReplyTo(null);
     emitMessage(temp);
   };
 
@@ -277,6 +294,40 @@ export default function ChatScreen() {
     const again = { ...message, failed: false, pending: true };
     setMessages((prev) => prev.map((m) => (m.id === message.id ? again : m)));
     emitMessage(again);
+  };
+
+  // ----- Menu nhấn giữ: trả lời, sao chép, thu hồi -----
+
+  const reply = () => {
+    if (!menu) return;
+    setReplyTo(menu.message);
+    setMenu(null);
+    inputRef.current?.focus(); // mở bàn phím luôn để gõ câu trả lời
+  };
+
+  const copy = async () => {
+    if (!menu) return;
+    const content = menu.message.content;
+    setMenu(null);
+    await Clipboard.setStringAsync(content);
+  };
+
+  // Thu hồi không hoàn tác được nên hỏi lại trước (hộp xác nhận)
+  const askRecall = () => {
+    if (!menu) return;
+    setRecallTarget(menu.message);
+    setMenu(null);
+  };
+
+  // Backend không trả lời riêng: thu hồi xong thì phát messageRecalled vào phòng → onRecalled ở trên đổi tin
+  const recall = () => {
+    if (!recallTarget) return;
+    if (!socket?.connected) {
+      Alert.alert("Mất kết nối", "Đang kết nối lại, bạn thử thu hồi lại sau chút nha.");
+      return;
+    }
+    socket.emit("recallMessage", { messageId: recallTarget.id });
+    setRecallTarget(null);
   };
 
   // ----- Dữ liệu để vẽ -----
@@ -393,6 +444,7 @@ export default function ChatScreen() {
                   otherName={params.name}
                   product={item.message.productId ? products[item.message.productId] : undefined}
                   onRetry={() => retry(item.message)}
+                  onLongPress={(frame) => setMenu({ message: item.message, frame })}
                 />
               )
             }
@@ -431,37 +483,84 @@ export default function ChatScreen() {
           />
         )}
 
-        {/* Ô nhập + nút gửi */}
+        {/* Ô nhập + nút gửi; đang trả lời thì có thanh trích dẫn phía trên (15c) */}
         <View
-          className="flex-row items-end gap-2.5 border-t-bold border-strong bg-surface px-4 pt-2.5"
+          className="gap-2.5 border-t-bold border-strong bg-surface px-4 pt-2.5"
           style={{ paddingBottom: Math.max(insets.bottom, 10) }}
         >
-          <TextInput
-            value={text}
-            onChangeText={onChangeText}
-            placeholder="Nhắn gì đó…"
-            placeholderTextColor={colors.textMuted}
-            selectionColor={colors.textAccent}
-            multiline
-            className="max-h-[120px] min-h-[48px] flex-1 rounded-[24px] border-bold border-strong bg-page px-4 pb-3 pt-3 font-vietnam text-[15px] text-primary"
-          />
-          <Pressable
-            onPress={send}
-            disabled={!text.trim()}
-            accessibilityRole="button"
-            accessibilityLabel="Gửi"
-          >
-            {({ pressed }) => (
+          {replyTo && (
+            <View className="flex-row items-center gap-2.5">
+              <ArrowBendUpLeftIcon size={20} weight="bold" color={colors.textAccent} />
               <View
-                className="mb-px h-[46px] w-[46px] items-center justify-center rounded-full border-bold border-strong bg-primary"
-                style={[shrinkStyle(pressed), !text.trim() && { opacity: 0.4 }]}
+                className="flex-1 gap-px rounded-[6px] bg-sunken py-1.5 pl-2.5 pr-2"
+                style={{ borderLeftWidth: 3, borderLeftColor: colors.bgPrimary }}
               >
-                <PaperPlaneRightIcon size={22} weight="bold" color={colors.textOnPrimary} />
+                <AppText variant="label-s">
+                  {replyTo.senderId === myId ? "Đang trả lời tin của bạn" : `Đang trả lời ${params.name}`}
+                </AppText>
+                <AppText variant="body-s" numberOfLines={1}>
+                  {replyTo.isRecalled ? "Tin nhắn đã thu hồi" : replyTo.content}
+                </AppText>
               </View>
-            )}
-          </Pressable>
+              <Pressable onPress={() => setReplyTo(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Bỏ trả lời">
+                {({ pressed }) => (
+                  <View
+                    className="h-7 w-7 items-center justify-center rounded-full border-thin border-strong bg-surface"
+                    style={shrinkStyle(pressed)}
+                  >
+                    <XIcon size={14} weight="bold" color={colors.textPrimary} />
+                  </View>
+                )}
+              </Pressable>
+            </View>
+          )}
+
+          <View className="flex-row items-end gap-2.5">
+            <TextInput
+              ref={inputRef}
+              value={text}
+              onChangeText={onChangeText}
+              placeholder="Nhắn gì đó…"
+              placeholderTextColor={colors.textMuted}
+              selectionColor={colors.textAccent}
+              multiline
+              className="max-h-[120px] min-h-[48px] flex-1 rounded-[24px] border-bold border-strong bg-page px-4 pb-3 pt-3 font-vietnam text-[15px] text-primary"
+            />
+            <Pressable onPress={send} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Gửi">
+              {({ pressed }) => (
+                <View
+                  className="mb-px h-[46px] w-[46px] items-center justify-center rounded-full border-bold border-strong bg-primary"
+                  style={[shrinkStyle(pressed), !text.trim() && { opacity: 0.4 }]}
+                >
+                  <PaperPlaneRightIcon size={22} weight="bold" color={colors.textOnPrimary} />
+                </View>
+              )}
+            </Pressable>
+          </View>
         </View>
       </KeyboardAvoidingView>
+
+      <MessageMenu
+        frame={menu?.frame ?? null}
+        mine={menu?.message.senderId === myId}
+        onReply={reply}
+        onCopy={copy}
+        onRecall={askRecall}
+        onClose={() => setMenu(null)}
+      />
+
+      <Dialog
+        visible={!!recallTarget}
+        icon={ArrowCounterClockwiseIcon}
+        title="Thu hồi tin nhắn?"
+        message="Tin sẽ bị gỡ ở cả hai bên, chỉ còn dòng “Tin nhắn đã thu hồi”. Không khôi phục được."
+        onClose={() => setRecallTarget(null)}
+      >
+        <View className="gap-1">
+          <Button label="Thu hồi" variant="danger" onPress={recall} />
+          <Button label="Giữ lại" variant="ghost" onPress={() => setRecallTarget(null)} />
+        </View>
+      </Dialog>
     </SafeAreaView>
   );
 }

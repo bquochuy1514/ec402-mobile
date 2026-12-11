@@ -800,6 +800,7 @@ Tin Đang bán đã có bản sửa chờ duyệt: backend không trả nội du
 
 **`SocketProvider`** (`src/providers/socket-provider.tsx`, đọc bằng `useSocket()`), bọc trong `AuthProvider` ở `_layout.tsx`, giống `providers/socket-provider` bên web:
 - Đăng nhập → tạo kết nối; đăng xuất (user đổi) → dọn kết nối trong hàm cleanup của `useEffect`.
+- Địa chỉ socket = `EXPO_PUBLIC_API_URL` bỏ đuôi `/api` (web dùng biến riêng `NEXT_PUBLIC_SOCKET_URL`). Phần đường dẫn sau tên miền Socket.IO hiểu là **namespace** (kênh con); để `/api` thì server báo "Invalid namespace" và không bao giờ nối được.
 - Token gửi qua `auth` dạng hàm: mỗi lần nối (lại) đều đọc token mới nhất từ SecureStore. Backend từ chối token hết hạn bằng cách ngắt kết nối (`reason = "io server disconnect"`) → app gọi `refreshSession()` (hàm làm mới token dùng chung với axios trong `api.ts`) rồi nối lại.
 - **Khác web:** iOS không cho app giữ kết nối khi xuống nền. `AppState` (API của React Native báo app đang mở/ở nền) → xuống nền thì `disconnect()`, mở lại thì `connect()`. Mỗi lần nối lại thành công `connectionKey` tăng 1; các màn chat theo dõi số này để tải lại tin bị lỡ.
 - Giữ chung cả app: ai đang online (`getOnlineStatus`, `userOnline`/`userOffline`) và số chưa đọc từng cuộc trò chuyện (`newMessageNotification`) → tổng hiện thành số cam trên icon tab Tin nhắn (`tab-bar.tsx`).
@@ -813,6 +814,14 @@ Tin Đang bán đã có bản sửa chờ duyệt: backend không trả nội du
 - Tin đầu tiên khi mở từ "Nhắn người bán" gắn `productId` → bong bóng có thẻ món đồ. Dải món đồ trên đầu màn lấy từ `GET /products/:id`, nhớ tạm trong `useProductPreviews` (dùng chung mọi màn); tin không còn Đang bán thì backend trả 404 → hiện "Tin không còn hiển thị".
 - **Đang nhập:** gõ chữ → `emit("typing")` một lần; ngừng gõ 2,5 giây, gửi tin hoặc rời màn → `stopTyping`. Bên nhận hiện ba chấm, tự tắt sau 6 giây nếu không nghe gì thêm.
 - `KeyboardAvoidingView`: bàn phím mở thì đẩy danh sách và ô nhập lên (web không cần vì trình duyệt tự lo).
-- Tin đã thu hồi (`messageRecalled`) hiện "Tin nhắn đã thu hồi". Nhấn giữ để trả lời/thu hồi (15b–c) và Chatbot AI (16) làm ở đợt 2.
+- Tin đã thu hồi (`messageRecalled`) hiện "Tin nhắn đã thu hồi" (viền đứt nét). Chatbot AI (16) làm riêng sau.
 
 **"Nhắn người bán"** (chi tiết tin): khách → màn 28; đã đăng nhập → `openConversation(seller.id)` (có rồi thì backend trả cuộc cũ) → mở màn chat kèm `productId`. Tin của chính mình thì báo không nhắn được. Cuộc trò chuyện chưa có tin nào không hiện ở màn 14.
+
+### 23b. Nhấn giữ tin: Trả lời, Sao chép, Thu hồi (màn 15b, 15c)
+
+- **Nhấn giữ** (`Pressable onLongPress`, giữ 0,3 giây): bong bóng có `ref` (giống `useRef` + `ref` bên React web) để gọi `measureInWindow` → biết bong bóng đang nằm ở đâu trên màn. Màn chat cất `{ tin, vị trí }` vào state rồi vẽ `MessageMenu` (`src/components/chat/message-menu.tsx`).
+- **`MessageMenu`**: `<Modal transparent>` có nền tối mờ (bấm nền để đóng). Menu đặt ngay dưới bong bóng; gần đáy màn thì bật lên trên. Tin của mình canh mép phải, tin người kia canh mép trái. Tin người kia không có "Thu hồi" (backend chỉ cho người gửi thu hồi). Tin đang gửi, gửi lỗi hay đã thu hồi thì không mở menu.
+- **Trả lời**: cất tin vào state `replyTo`, hiện thanh "Đang trả lời …" trên ô nhập (nút ✕ để bỏ) và gọi `inputRef.current?.focus()` để mở bàn phím. Gửi thì kèm `replyToId` trong `sendMessage`; backend trả tin có `replyTo` → bong bóng hiện trích dẫn viền cam.
+- **Sao chép**: thư viện `expo-clipboard` (`Clipboard.setStringAsync`). React Native không còn Clipboard có sẵn (web dùng `navigator.clipboard`).
+- **Thu hồi**: hỏi lại bằng `Dialog` "Thu hồi tin nhắn?" (nút đỏ) vì không hoàn tác được; web thì không hỏi. Đồng ý → `emit("recallMessage", { messageId })`. Backend chỉ đánh dấu `isRecalled` (nội dung vẫn trong DB) rồi phát `messageRecalled` cho cả phòng → hai bên cùng đổi thành "Tin nhắn đã thu hồi", kể cả trích dẫn đang trỏ tới tin đó.

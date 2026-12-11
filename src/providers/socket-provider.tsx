@@ -26,6 +26,10 @@ type SocketContextValue = {
 
 export const SocketContext = createContext<SocketContextValue | undefined>(undefined);
 
+// Địa chỉ socket là gốc của backend, bỏ đuôi /api của REST. Giữ /api thì Socket.IO hiểu là
+// "namespace" (kênh con) tên /api, server không có kênh đó nên từ chối ("Invalid namespace").
+const SOCKET_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/api\/?$/, "");
+
 // Backend từ chối token (hết hạn) bằng cách ngắt kết nối; thử làm mới token và nối lại tối đa vài lần
 const MAX_AUTH_RETRIES = 2;
 
@@ -63,7 +67,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     if (!userId) return;
 
     let authRetries = 0;
-    const client = io(process.env.EXPO_PUBLIC_API_URL, {
+    const client = io(SOCKET_URL, {
       transports: ["websocket"], // React Native: dùng thẳng WebSocket, bỏ bước "long polling" của trình duyệt
       autoConnect: false,
       // auth dạng hàm: mỗi lần nối (lại) đều đọc token mới nhất trong máy
