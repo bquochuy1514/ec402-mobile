@@ -876,6 +876,8 @@ Tin Đang bán đã có bản sửa chờ duyệt: backend không trả nội du
 3. Người dùng chọn tài khoản → Google gọi `/auth/google/callback` → backend tìm hoặc tạo tài khoản theo email, tạo token. Thấy `state` là địa chỉ app → chuyển về `exp://…/--/dang-nhap?access_token=…&refresh_token=…`. Không có `state` (web) → về trang web như cũ.
 4. Trình duyệt thấy địa chỉ bắt đầu bằng `returnUrl` thì tự đóng và trả URL về cho app. App đọc token bằng `Linking.parse`, gọi `signInWithTokens` (cất token vào SecureStore, tải hồ sơ) rồi đóng cụm Đăng nhập.
 
+**Luôn hỏi chọn tài khoản:** trình duyệt của `openAuthSessionAsync` dùng chung cookie với Safari, nên nếu Safari chỉ đăng nhập một tài khoản Google thì Google tự dùng luôn tài khoản đó, không cho đổi. Vì vậy với yêu cầu từ app, backend gửi thêm `prompt=select_account` để Google luôn hiện danh sách tài khoản kèm "Dùng tài khoản khác" (web không đổi).
+
 **An toàn:** backend chỉ nhận `exp://`, `exps://`, `ec402mobile://` (cùng luật với `returnUrl` của PayOS). Nếu nhận mọi địa chỉ, kẻ xấu có thể gửi link đăng nhập kèm `returnUrl=https://trang-cua-no` để lấy token của nạn nhân ("open redirect").
 
 **Lỗi:** từ chối ở Google hay tài khoản bị khóa → bộ bắt lỗi `GoogleCallbackExceptionFilter` (chỉ gắn ở callback) chuyển về app kèm `?error=<câu tiếng Việt>` → app hiện Alert. Bấm "Hủy" của iOS thì `result.type` là `"cancel"`, app im lặng.
@@ -883,3 +885,12 @@ Tin Đang bán đã có bản sửa chờ duyệt: backend không trả nội du
 **Tài khoản Google mới** chưa có mật khẩu (`hasPassword: false`) → tab Tài khoản hiện "Đặt mật khẩu" (màn 19b). Email đã đăng ký bằng mật khẩu thì đăng nhập Google vào luôn tài khoản đó.
 
 Backend sửa và push 2026-12-11 (commit `feat(auth): support Google login from the mobile app`).
+
+## 27. Bộ lọc đợt 2: Khu vực và Trường người bán (màn 03b)
+
+- Backend có sẵn: `GET /products` nhận `provinceCode`, `wardCode`, `sellerUniversityId` (lọc tin có người bán đang học trường đó). Không sửa backend.
+- Trên đường dẫn thêm 3 tham số `provinceCode`, `wardCode`, `universityId` (đặt tên ngắn; `toProductQuery` trong `src/lib/search-filters.ts` đổi `universityId` thành `sellerUniversityId` khi gửi API). Vẫn đổi bằng `router.setParams` như các bộ lọc cũ, nên "Xem N món", "Đặt lại", nút ← đều tự đúng.
+- Bảng lọc (`src/app/bo-loc.tsx`) thêm mục **Khu vực** (Tỉnh/Thành phố, Phường/Xã) và **Người bán học trường**. Bấm ô nào thì mở `ListPickerSheet` (khung chọn có ô tìm không dấu của form Đăng tin), dòng đầu "Tất cả…" để bỏ lọc. Ô phường mờ đi khi chưa chọn tỉnh; đổi tỉnh thì bỏ phường cũ.
+- **Nhớ tạm danh sách:** `getProvinces()` (34 tỉnh kèm khoảng 3.300 phường) và `getUniversities()` (khoảng 300 trường) giữ lại **Promise** của lần tải đầu trong biến ngoài component. Gọi lần sau trả luôn Promise cũ, không gọi mạng; lỗi thì xóa để lần sau thử lại. Đăng tin, Sửa hồ sơ, Bộ lọc, màn kết quả dùng chung.
+- **Chip ở màn kết quả:** khu vực gộp một chip ("Linh Trung, TP. Hồ Chí Minh" hoặc "TP. Hồ Chí Minh"), ✕ bỏ cả tỉnh lẫn phường; trường một chip riêng, tên dài cắt bớt. Màn kết quả chỉ tải danh sách tỉnh/trường khi đang lọc theo chúng (để lấy tên hiện trên chip).
+- Mặc định là "Tất cả", không tự điền theo hồ sơ (chốt 2026-12-11).

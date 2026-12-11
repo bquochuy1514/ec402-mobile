@@ -109,10 +109,18 @@ export async function updateAvatar(image: LocalImage) {
 
 export type University = { id: number; name: string };
 
-// GET /universities: khoảng 300 trường, đã sắp theo tên
-export async function getUniversities() {
-  const { data } = await api.get<University[]>("/universities");
-  return data;
+// GET /universities: khoảng 300 trường, đã sắp theo tên. Nhớ tạm sau lần tải đầu như getProvinces.
+let universitiesCache: Promise<University[]> | null = null;
+
+export function getUniversities() {
+  universitiesCache ??= api
+    .get<University[]>("/universities")
+    .then((res) => res.data)
+    .catch((err) => {
+      universitiesCache = null;
+      throw err;
+    });
+  return universitiesCache;
 }
 
 // Tên ô của form đổi/đặt mật khẩu, khớp ChangePasswordDto / SetInitialPasswordDto

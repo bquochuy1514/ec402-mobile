@@ -5,14 +5,17 @@ import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BottomSheet } from "@/components/layout/bottom-sheet";
+import { ListPickerSheet } from "@/components/listing-form/picker-sheet";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { SelectChip } from "@/components/ui/select-chip";
 import { TextButton } from "@/components/ui/text-button";
 import { colors } from "@/constants/colors";
 import { useApi } from "@/hooks/use-api";
+import { getUniversities } from "@/lib/auth";
 import { categoryPath, getCategories } from "@/lib/categories";
-import { formatShortPrice } from "@/lib/format";
+import { formatShortPrice, shortProvinceName } from "@/lib/format";
+import { getProvinces } from "@/lib/locations";
 import { CONDITION_LABELS, getProducts, type ProductCondition } from "@/lib/products";
 import { FILTER_KEYS, PRICE_PRESETS, SORT_OPTIONS, toProductQuery, type SearchParams } from "@/lib/search-filters";
 
@@ -27,6 +30,15 @@ export default function FilterScreen() {
   const insets = useSafeAreaInsets();
   const { data: categories } = useApi(getCategories);
   const count = useResultCount(params);
+  // Danh sách tỉnh (kèm phường) và trường: tải một lần rồi nhớ tạm (xem lib/locations, lib/auth)
+  const { data: provinces } = useApi(getProvinces);
+  const { data: universities } = useApi(getUniversities);
+  // Khung chọn đang mở (Modal trong màn này, như form Đăng tin)
+  const [sheet, setSheet] = useState<"province" | "ward" | "university" | null>(null);
+
+  const province = provinces?.find((p) => p.code === query.provinceCode);
+  const ward = province?.wards.find((w) => w.code === query.wardCode);
+  const university = universities?.find((u) => u.id === query.sellerUniversityId);
 
   const set = (patch: Partial<SearchParams>) => router.setParams(patch);
   const reset = () => set(Object.fromEntries(FILTER_KEYS.map((key) => [key, undefined])));
@@ -110,12 +122,90 @@ export default function FilterScreen() {
             />
           ))}
         </Section>
-        {/* Khu vực và Trường của người bán: làm ở đợt sau */}
+
+        <View className="gap-2.5">
+          <AppText variant="title-s">Khu vực</AppText>
+          <SelectRow
+            caption="Tỉnh / Thành phố"
+            value={province && shortProvinceName(province.name)}
+            placeholder="Tất cả tỉnh/thành"
+            onPress={() => setSheet("province")}
+          />
+          {/* Phường chỉ chọn được sau khi có tỉnh */}
+          <SelectRow
+            caption="Phường / Xã"
+            value={ward?.name}
+            placeholder={province ? "Tất cả phường" : "Chọn tỉnh/thành trước"}
+            disabled={!province}
+            onPress={() => setSheet("ward")}
+          />
+        </View>
+
+        <View className="gap-2.5">
+          <AppText variant="title-s">Người bán học trường</AppText>
+          <SelectRow
+            caption="Trường"
+            value={university?.name}
+            placeholder="Tất cả trường"
+            onPress={() => setSheet("university")}
+          />
+        </View>
       </ScrollView>
 
       <View className="border-t-bold border-strong bg-surface px-4 pt-3" style={{ paddingBottom: insets.bottom + 4 }}>
         <Button label={count === null ? "Xem kết quả" : `Xem ${count.toLocaleString("vi-VN")} món`} onPress={apply} />
       </View>
+
+      {/* Khung chọn có ô tìm (dùng lại của form Đăng tin). Dòng đầu value 0 = "Tất cả" = bỏ lọc */}
+      <ListPickerSheet
+        visible={sheet === "province"}
+        title="Chọn tỉnh/thành"
+        searchLabel="Tìm tỉnh/thành"
+        searchPlaceholder="VD: Hồ Chí Minh"
+        options={[
+          { value: 0, label: "Tất cả tỉnh/thành" },
+          ...(provinces ?? []).map((p) => ({ value: p.code, label: p.name })),
+        ]}
+        selected={query.provinceCode ?? 0}
+        onSelect={(code) => {
+          // Đổi tỉnh thì bỏ phường cũ (phường thuộc tỉnh cũ)
+          if (code !== query.provinceCode) set({ provinceCode: code ? String(code) : undefined, wardCode: undefined });
+          setSheet(null);
+        }}
+        onClose={() => setSheet(null)}
+      />
+      <ListPickerSheet
+        visible={sheet === "ward"}
+        title="Chọn phường/xã"
+        searchLabel={province ? `Trong ${shortProvinceName(province.name)}` : "Tìm phường/xã"}
+        searchPlaceholder="VD: Linh Trung"
+        options={[
+          { value: 0, label: "Tất cả phường" },
+          ...(province?.wards ?? []).map((w) => ({ value: w.code, label: w.name })),
+        ]}
+        selected={query.wardCode ?? 0}
+        onSelect={(code) => {
+          set({ wardCode: code ? String(code) : undefined });
+          setSheet(null);
+        }}
+        onClose={() => setSheet(null)}
+      />
+      <ListPickerSheet
+        visible={sheet === "university"}
+        title="Chọn trường"
+        searchLabel="Tìm trường"
+        searchPlaceholder="VD: Công nghệ Thông tin"
+        options={[
+          { value: 0, label: "Tất cả trường" },
+          ...(universities ?? []).map((u) => ({ value: u.id, label: u.name })),
+        ]}
+        selected={query.sellerUniversityId ?? 0}
+        onSelect={(id) => {
+          set({ universityId: id ? String(id) : undefined });
+          setSheet(null);
+        }}
+        onClose={() => setSheet(null)}
+      />
     </BottomSheet>
   );
 }
@@ -155,14 +245,26 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 // Ô bấm để mở màn chọn: nhãn nhỏ phía trên, giá trị đang chọn (hoặc chữ mờ khi chưa chọn), mũi tên phải
-function SelectRow(props: { caption: string; value?: string; placeholder: string; onPress: () => void }) {
+function SelectRow(props: {
+  caption: string;
+  value?: string;
+  placeholder: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
   return (
-    <Pressable onPress={props.onPress} accessibilityRole="button">
+    <Pressable
+      onPress={props.onPress}
+      disabled={props.disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: props.disabled }}
+    >
       {({ pressed }) => (
         <View
           className={`flex-row items-center gap-2.5 rounded-md border-thin border-default py-2.5 pl-3.5 pr-3 ${
             pressed ? "bg-sunken" : "bg-surface"
           }`}
+          style={props.disabled ? { opacity: 0.5 } : undefined}
         >
           <View className="flex-1 gap-px">
             <AppText variant="body-s" className="text-secondary">

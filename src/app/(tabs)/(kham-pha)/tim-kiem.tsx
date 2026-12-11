@@ -3,7 +3,7 @@ import { CaretLeftIcon } from "phosphor-react-native/src/icons/CaretLeft";
 import { MagnifyingGlassIcon } from "phosphor-react-native/src/icons/MagnifyingGlass";
 import { SlidersHorizontalIcon } from "phosphor-react-native/src/icons/SlidersHorizontal";
 import { XIcon } from "phosphor-react-native/src/icons/X";
-import { useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -16,9 +16,18 @@ import { colors } from "@/constants/colors";
 import { shrinkStyle } from "@/constants/press";
 import { useApi } from "@/hooks/use-api";
 import { useProductSearch } from "@/hooks/use-product-search";
+import { getUniversities } from "@/lib/auth";
 import { categoryPath, getCategories } from "@/lib/categories";
+import { getProvinces } from "@/lib/locations";
 import { CONDITION_LABELS } from "@/lib/products";
-import { priceLabel, SORT_OPTIONS, toProductQuery, type SearchParams } from "@/lib/search-filters";
+import {
+  areaLabel,
+  priceLabel,
+  shortLabel,
+  SORT_OPTIONS,
+  toProductQuery,
+  type SearchParams,
+} from "@/lib/search-filters";
 
 // Màn Kết quả tìm kiếm (màn 03), nằm trong Stack của tab Khám phá.
 // Bộ lọc nằm trên đường dẫn: /tim-kiem?keyword=…&categoryId=…&condition=…&minPrice=…&maxPrice=…&sort=…
@@ -29,6 +38,13 @@ export default function SearchScreen() {
   const query = toProductQuery(params);
   const search = useProductSearch(query);
   const { data: categories } = useApi(getCategories);
+  // Tên tỉnh/phường/trường cho chip: chỉ tải khi đang lọc theo chúng (danh sách tỉnh kèm phường khá nặng)
+  const hasArea = !!query.provinceCode;
+  const hasUniversity = !!query.sellerUniversityId;
+  const { data: provinces } = useApi(useCallback(() => (hasArea ? getProvinces() : Promise.resolve(null)), [hasArea]));
+  const { data: universities } = useApi(
+    useCallback(() => (hasUniversity ? getUniversities() : Promise.resolve(null)), [hasUniversity]),
+  );
 
   // Chữ trong ô tìm kiếm: gõ thì chỉ đổi ô, bấm "Tìm" trên bàn phím mới đưa lên đường dẫn và tải
   const [text, setText] = useState(params.keyword ?? "");
@@ -50,6 +66,14 @@ export default function SearchScreen() {
   const price = priceLabel(query.minPrice, query.maxPrice);
   if (price) chips.push({ label: price, remove: { minPrice: undefined, maxPrice: undefined } });
   if (query.condition) chips.push({ label: CONDITION_LABELS[query.condition], remove: { condition: undefined } });
+  // Khu vực: một chip cho cả tỉnh và phường, bấm ✕ bỏ cả hai
+  const province = provinces?.find((p) => p.code === query.provinceCode);
+  if (province) {
+    const ward = province.wards.find((w) => w.code === query.wardCode);
+    chips.push({ label: areaLabel(province.name, ward?.name), remove: { provinceCode: undefined, wardCode: undefined } });
+  }
+  const university = universities?.find((u) => u.id === query.sellerUniversityId);
+  if (university) chips.push({ label: shortLabel(university.name), remove: { universityId: undefined } });
 
   // Câu dưới hàng chip: "128 món cho “giáo trình”, phù hợp nhất lên trước"
   const sortNote =

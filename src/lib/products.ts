@@ -58,6 +58,9 @@ export type ProductQuery = {
   maxPrice?: number;
   sort?: ProductSort;
   sellerId?: number; // chỉ tin của một người bán (trang người bán)
+  provinceCode?: number; // khu vực của tin
+  wardCode?: number;
+  sellerUniversityId?: number; // trường người bán đang học
   page?: number;
   limit?: number;
 };
