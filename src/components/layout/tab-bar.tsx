@@ -1,3 +1,4 @@
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { ChatCircleDotsIcon } from "phosphor-react-native/src/icons/ChatCircleDots";
@@ -10,8 +11,10 @@ import { Pressable, View } from "react-native";
 import { AppText } from "@/components/ui/app-text";
 import { colors } from "@/constants/colors";
 import { sinkStyle } from "@/constants/press";
+import { useAuth } from "@/hooks/use-auth";
 import { useSocket } from "@/hooks/use-socket";
 import { useRequireAuth } from "@/hooks/use-require-auth";
+import { initials } from "@/lib/format";
 
 // Nhãn và icon của 4 tab, khóa là tên file (hoặc thư mục) trong src/app/(tabs)/
 const TABS = {
@@ -30,6 +33,7 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
   const requireAuth = useRequireAuth();
   // Tổng tin chưa đọc (realtime từ SocketProvider) → số cam trên icon tab Tin nhắn
   const { unreadTotal } = useSocket();
+  const { user } = useAuth();
   const tabs = state.routes.map((route, index) => {
     const tab = TABS[route.name as TabName];
     const focused = index === state.index;
@@ -54,7 +58,12 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
             <View
               className={`h-7 w-[52px] items-center justify-center rounded-full ${focused || pressed ? "bg-sunken" : ""}`}
             >
-              <tab.Icon size={24} weight="bold" color={focused ? colors.textPrimary : colors.textSecondary} />
+              {/* Đã đăng nhập: tab Tài khoản hiện ảnh đại diện (chưa có ảnh thì chữ tắt) thay cho icon */}
+              {route.name === "tai-khoan" && user ? (
+                <UserBadge name={user.fullName} avatar={user.avatar} focused={focused} />
+              ) : (
+                <tab.Icon size={24} weight="bold" color={focused ? colors.textPrimary : colors.textSecondary} />
+              )}
               {route.name === "tin-nhan" && unreadTotal > 0 && (
                 <View className="absolute -top-1 left-[30px] min-w-[18px] items-center rounded-full border-thin border-strong bg-primary px-1">
                   <AppText variant="label-s" className="text-on-primary" style={{ fontSize: 11, lineHeight: 15 }}>
@@ -110,6 +119,24 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
       style={{ paddingBottom: Math.max(insets.bottom - 14, 8) }}
     >
       {[...tabs.slice(0, 2), postButton, ...tabs.slice(2)]}
+    </View>
+  );
+}
+
+// Ảnh đại diện tròn 26px ở tab Tài khoản. Tab đang mở: viền mực đậm; không thì viền nhạt, như màu icon các tab khác.
+function UserBadge({ name, avatar, focused }: { name: string; avatar: string | null; focused: boolean }) {
+  return (
+    <View
+      className="h-[26px] w-[26px] items-center justify-center overflow-hidden rounded-full bg-sunken"
+      style={{ borderWidth: 2, borderColor: focused ? colors.textPrimary : colors.textSecondary }}
+    >
+      {avatar ? (
+        <Image source={avatar} contentFit="cover" style={{ width: "100%", height: "100%" }} />
+      ) : (
+        <AppText variant="label-s" style={{ fontSize: 10, lineHeight: 13 }}>
+          {initials(name)}
+        </AppText>
+      )}
     </View>
   );
 }

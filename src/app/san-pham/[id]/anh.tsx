@@ -8,6 +8,7 @@ import { useCallback, useRef, useState } from "react";
 import { FlatList, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ZoomableImage } from "@/components/listing-detail/zoomable-image";
 import { AppText } from "@/components/ui/app-text";
 import { IconButton } from "@/components/ui/icon-button";
 import { colors } from "@/constants/colors";
@@ -17,7 +18,7 @@ import { getProduct, type ProductImage } from "@/lib/products";
 const PHOTO_HEIGHT = 420;
 
 // Màn xem ảnh (màn 06 trong Figma): nền tối, vuốt qua lại, bấm ảnh nhỏ để nhảy tới.
-// Mở từ màn chi tiết: /san-pham/12/anh?index=2. Chưa có chụm hai ngón để phóng to.
+// Mở từ màn chi tiết: /san-pham/12/anh?index=2. Mỗi ảnh phóng to được (ZoomableImage).
 export default function ImageViewerScreen() {
   const { id, index } = useLocalSearchParams<{ id: string; index?: string }>();
   const insets = useSafeAreaInsets();
@@ -30,11 +31,14 @@ export default function ImageViewerScreen() {
 
   const [current, setCurrent] = useState(Number(index ?? 0));
   const listRef = useRef<FlatList<ProductImage>>(null);
+  // Ảnh đang xem đang phóng to: khóa vuốt ngang của danh sách để một ngón kéo ảnh, không chuyển ảnh
+  const [zoomed, setZoomed] = useState(false);
 
   // Nút ‹ ›, ảnh nhỏ: cuộn danh sách ảnh tới ảnh thứ i
   const goTo = (i: number) => {
     listRef.current?.scrollToIndex({ index: i, animated: true });
     setCurrent(i);
+    setZoomed(false); // ảnh cũ tự thu về (prop active), mở khóa vuốt
   };
 
   return (
@@ -62,6 +66,7 @@ export default function ImageViewerScreen() {
             keyExtractor={(image) => String(image.id)}
             horizontal
             pagingEnabled
+            scrollEnabled={!zoomed}
             showsHorizontalScrollIndicator={false}
             // Mở thẳng ở ảnh đã bấm; getItemLayout cho FlatList biết mỗi ảnh rộng bao nhiêu để nhảy tới ngay
             initialScrollIndex={Math.min(current, images.length - 1)}
@@ -69,9 +74,14 @@ export default function ImageViewerScreen() {
             onScroll={(e) => setCurrent(Math.round(e.nativeEvent.contentOffset.x / width))}
             scrollEventThrottle={16}
             style={{ flexGrow: 0 }}
-            renderItem={({ item }) => (
-              // contain: hiện trọn ảnh, không cắt mất phần nào
-              <Image source={item.url} contentFit="contain" style={{ width, height: PHOTO_HEIGHT }} />
+            renderItem={({ item, index: i }) => (
+              <ZoomableImage
+                uri={item.url}
+                width={width}
+                height={PHOTO_HEIGHT}
+                active={i === current}
+                onZoomChange={setZoomed}
+              />
             )}
           />
         )}

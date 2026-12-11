@@ -894,3 +894,15 @@ Backend sửa và push 2026-12-11 (commit `feat(auth): support Google login from
 - **Nhớ tạm danh sách:** `getProvinces()` (34 tỉnh kèm khoảng 3.300 phường) và `getUniversities()` (khoảng 300 trường) giữ lại **Promise** của lần tải đầu trong biến ngoài component. Gọi lần sau trả luôn Promise cũ, không gọi mạng; lỗi thì xóa để lần sau thử lại. Đăng tin, Sửa hồ sơ, Bộ lọc, màn kết quả dùng chung.
 - **Chip ở màn kết quả:** khu vực gộp một chip ("Linh Trung, TP. Hồ Chí Minh" hoặc "TP. Hồ Chí Minh"), ✕ bỏ cả tỉnh lẫn phường; trường một chip riêng, tên dài cắt bớt. Màn kết quả chỉ tải danh sách tỉnh/trường khi đang lọc theo chúng (để lấy tên hiện trên chip).
 - Mặc định là "Tất cả", không tự điền theo hồ sơ (chốt 2026-12-11).
+
+## 28. Phóng to ảnh (màn 06) và avatar ở tab Tài khoản
+
+**Phóng to ảnh** (`src/components/listing-detail/zoomable-image.tsx`): chụm hai ngón (tối đa 4 lần), chạm hai lần để phóng 2,5 lần ngay chỗ chạm hoặc thu về, đang phóng to thì một ngón kéo xem các góc.
+
+- Hai thư viện có sẵn trong Expo Go: **react-native-gesture-handler** (nhận cử chỉ: `usePinchGesture`, `usePanGesture`, `useTapGesture`, gộp bằng `useSimultaneousGestures`, gắn vào `<GestureDetector>`) và **react-native-reanimated** (chạy chuyển động). App phải bọc `<GestureHandlerRootView>` ngoài cùng trong `src/app/_layout.tsx`.
+- **Vì sao không dùng useState:** trên web có thể `setState` theo sự kiện chuột, nhưng ngón tay nhúc nhích 60–120 lần mỗi giây; mỗi lần render lại React thì ảnh giật. Reanimated để độ phóng, độ dời trong **shared value** (`useSharedValue`) ở luồng giao diện; các hàm có `'worklet'` cũng chạy ở đó và `useAnimatedStyle` đổi `transform` mà không qua React. Chỉ khi cần báo React ("đang phóng to") mới gọi về bằng `scheduleOnRN`. Đọc/ghi bằng `.get()`/`.set()` (thay `.value`) để hợp với React Compiler.
+- **Giữ điểm giữa hai ngón đứng yên:** tọa độ tính từ tâm ảnh; điểm dưới ngón lúc bắt đầu là `(f − t₀)/s₀`, nên độ dời mới `t = f − (f − t₀) × s/s₀`.
+- **Không kéo lộ nền:** ở độ phóng s, ảnh chỉ dời tối đa `cạnh × (s − 1) / 2` mỗi phía. Thả tay: nhỏ hơn 1 thì bật về 1, lố mép thì trượt về mép (`withTiming`).
+- **Không tranh với vuốt chuyển ảnh:** cử chỉ kéo một ngón chỉ bật khi đang phóng to, và màn cha tắt `scrollEnabled` của `FlatList` lúc đó. Ảnh không còn được xem (`active = false`) thì tự thu về; nút ‹ › và ảnh nhỏ vẫn chuyển ảnh. Không có vuốt xuống để đóng, không kéo qua mép để sang ảnh kế (chốt 2026-12-11).
+
+**Avatar ở tab Tài khoản** (`src/components/layout/tab-bar.tsx`): đã đăng nhập thì thay icon bằng ảnh đại diện tròn 26px (chưa có ảnh thì chữ tắt), viền đậm khi tab đang mở. Lấy `user` từ `useAuth()`, nên đổi ảnh ở Sửa hồ sơ hay đăng xuất thì thanh tab tự đổi theo.
