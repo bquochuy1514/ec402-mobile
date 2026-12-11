@@ -10,6 +10,7 @@ import { Pressable, View } from "react-native";
 import { AppText } from "@/components/ui/app-text";
 import { colors } from "@/constants/colors";
 import { sinkStyle } from "@/constants/press";
+import { useSocket } from "@/hooks/use-socket";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 
 // Nhãn và icon của 4 tab, khóa là tên file (hoặc thư mục) trong src/app/(tabs)/
@@ -27,6 +28,8 @@ type TabName = keyof typeof TABS;
 // navigateToTab (chuyển tab), insets (khoảng cần chừa cho thanh vuốt của iPhone).
 export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const requireAuth = useRequireAuth();
+  // Tổng tin chưa đọc (realtime từ SocketProvider) → số cam trên icon tab Tin nhắn
+  const { unreadTotal } = useSocket();
   const tabs = state.routes.map((route, index) => {
     const tab = TABS[route.name as TabName];
     const focused = index === state.index;
@@ -43,7 +46,7 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
         onPress={onPress}
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
-        accessibilityLabel={tab.label}
+        accessibilityLabel={route.name === "tin-nhan" && unreadTotal > 0 ? `${tab.label}, ${unreadTotal} tin chưa đọc` : tab.label}
       >
         {({ pressed }) => (
           <View className="w-[68px] items-center gap-1 pt-1.5">
@@ -52,6 +55,13 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
               className={`h-7 w-[52px] items-center justify-center rounded-full ${focused || pressed ? "bg-sunken" : ""}`}
             >
               <tab.Icon size={24} weight="bold" color={focused ? colors.textPrimary : colors.textSecondary} />
+              {route.name === "tin-nhan" && unreadTotal > 0 && (
+                <View className="absolute -top-1 left-[30px] min-w-[18px] items-center rounded-full border-thin border-strong bg-primary px-1">
+                  <AppText variant="label-s" className="text-on-primary" style={{ fontSize: 11, lineHeight: 15 }}>
+                    {unreadTotal > 99 ? "99+" : unreadTotal}
+                  </AppText>
+                </View>
+              )}
             </View>
             <AppText
               variant="label-s"

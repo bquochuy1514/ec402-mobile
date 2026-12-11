@@ -791,3 +791,28 @@ Tin Đang bán đã có bản sửa chờ duyệt: backend không trả nội du
 **Đã sửa gì chưa:** gom mọi ô vào một chuỗi `JSON.stringify([...])`, so với chuỗi lúc mở form. Khác thì bấm ✕ hỏi "Bỏ thay đổi?"; giống mà bấm Gửi duyệt thay đổi thì báo "Bạn chưa thay đổi gì."
 
 **Lưu nháp** (`POST /products/draft`): backend vẫn bắt đủ các ô như khi gửi duyệt, chỉ ảnh được để trống. Đăng tin mới mà bấm ✕ khi form có nội dung → hộp 29c đúng Figma: **Lưu nháp** (nút thường, an toàn) / **Bỏ tin** (chữ đỏ). Thiếu ô thì đóng hộp, báo đỏ dưới ô kèm câu "Nháp cần đủ thông tin, chỉ ảnh là để sau được". Nháp không tính vào số chỗ đăng tin và không cần hồ sơ người bán đủ (chỉ khi Gửi duyệt mới cần).
+
+## 23. Nhắn tin realtime (màn 14, 15, 30a)
+
+**Hai đường nói chuyện với backend:**
+- **REST** (axios, như mọi màn khác) để *tải* dữ liệu: danh sách hội thoại `GET /chat/conversations`, tin cũ `GET /chat/conversations/:id/messages` (30 tin/trang), mở cuộc trò chuyện `POST /chat/conversations {recipientId}`. Hàm nằm ở `src/lib/chat.ts`.
+- **Socket.IO** (thư viện `socket.io-client`, giống web) để *gửi/nhận tức thì*: một đường nối luôn mở giữa app và server, server chủ động "đẩy" sự kiện xuống mà app không cần hỏi. Gửi tin bắt buộc qua socket, vì gửi qua REST thì backend không báo cho người kia.
+
+**`SocketProvider`** (`src/providers/socket-provider.tsx`, đọc bằng `useSocket()`), bọc trong `AuthProvider` ở `_layout.tsx`, giống `providers/socket-provider` bên web:
+- Đăng nhập → tạo kết nối; đăng xuất (user đổi) → dọn kết nối trong hàm cleanup của `useEffect`.
+- Token gửi qua `auth` dạng hàm: mỗi lần nối (lại) đều đọc token mới nhất từ SecureStore. Backend từ chối token hết hạn bằng cách ngắt kết nối (`reason = "io server disconnect"`) → app gọi `refreshSession()` (hàm làm mới token dùng chung với axios trong `api.ts`) rồi nối lại.
+- **Khác web:** iOS không cho app giữ kết nối khi xuống nền. `AppState` (API của React Native báo app đang mở/ở nền) → xuống nền thì `disconnect()`, mở lại thì `connect()`. Mỗi lần nối lại thành công `connectionKey` tăng 1; các màn chat theo dõi số này để tải lại tin bị lỡ.
+- Giữ chung cả app: ai đang online (`getOnlineStatus`, `userOnline`/`userOffline`) và số chưa đọc từng cuộc trò chuyện (`newMessageNotification`) → tổng hiện thành số cam trên icon tab Tin nhắn (`tab-bar.tsx`).
+
+**Màn 14 – Tin nhắn** (`src/app/(tabs)/tin-nhan.tsx`): `useApi(getConversations)`, tải lại khi quay về tab, khi kết nối lại và khi có `newMessageNotification` (dòng có tin mới nhảy lên đầu). Mỗi dòng: avatar + chấm xanh online (`ChatAvatar`), tên, giờ (`formatChatTime`: "10:24", "Hôm qua", "T2", "12/11"), món đồ gần nhất, tin cuối ("Bạn: …" nếu mình gửi), số chưa đọc. Chưa có cuộc nào → màn trống 30a. Khách → mời đăng nhập.
+
+**Màn 15 – Chat** (`src/app/tin-nhan/[id].tsx`, nằm ngoài `(tabs)` để che thanh tab). Tham số: id cuộc trò chuyện, tên/avatar người kia (vẽ header ngay không chờ tải), `productId` (món đang hỏi).
+- **Danh sách lật ngược** (`FlatList inverted`): phần tử đầu nằm ở đáy, nên mở màn là thấy tin mới nhất; cuộn lên tới đầu (`onEndReached`) thì tải trang cũ hơn. Mảng tin giữ thứ tự cũ → mới, chèn dòng ngăn ngày rồi `reverse()` trước khi đưa vào list.
+- **Vào phòng:** `emit("joinConversation")` → server cho vào phòng của cuộc trò chuyện (để nhận `newMessage`), đánh dấu đã xem, trả lời người kia có online không. Làm lại mỗi lần kết nối lại. Có tin mới khi đang mở màn → gửi lại `joinConversation` để đánh dấu đã xem ngay (như web), bên kia thấy "Đã xem".
+- **Gửi tin ("cập nhật lạc quan"):** thêm ngay một tin tạm (id âm, mờ, "Đang gửi…") rồi `emit("sendMessage")`. Server không trả lời riêng mà phát `newMessage` vào phòng, cả người gửi cũng nhận → thay tin tạm bằng tin thật. Quá 10 giây chưa thấy → "Chưa gửi được · bấm để gửi lại".
+- Tin đầu tiên khi mở từ "Nhắn người bán" gắn `productId` → bong bóng có thẻ món đồ. Dải món đồ trên đầu màn lấy từ `GET /products/:id`, nhớ tạm trong `useProductPreviews` (dùng chung mọi màn); tin không còn Đang bán thì backend trả 404 → hiện "Tin không còn hiển thị".
+- **Đang nhập:** gõ chữ → `emit("typing")` một lần; ngừng gõ 2,5 giây, gửi tin hoặc rời màn → `stopTyping`. Bên nhận hiện ba chấm, tự tắt sau 6 giây nếu không nghe gì thêm.
+- `KeyboardAvoidingView`: bàn phím mở thì đẩy danh sách và ô nhập lên (web không cần vì trình duyệt tự lo).
+- Tin đã thu hồi (`messageRecalled`) hiện "Tin nhắn đã thu hồi". Nhấn giữ để trả lời/thu hồi (15b–c) và Chatbot AI (16) làm ở đợt 2.
+
+**"Nhắn người bán"** (chi tiết tin): khách → màn 28; đã đăng nhập → `openConversation(seller.id)` (có rồi thì backend trả cuộc cũ) → mở màn chat kèm `productId`. Tin của chính mình thì báo không nhắn được. Cuộc trò chuyện chưa có tin nào không hiện ở màn 14.

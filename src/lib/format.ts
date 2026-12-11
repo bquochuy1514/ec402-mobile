@@ -74,3 +74,36 @@ export function initials(fullName: string): string {
   const last = words.length > 1 ? words[words.length - 1][0] : "";
   return (first + last).toUpperCase();
 }
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+// Số ngày lịch giữa date và hôm nay (0 = hôm nay, 1 = hôm qua)
+function daysAgo(date: Date): number {
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.round((startOf(new Date()) - startOf(date)) / 86_400_000);
+}
+
+// Giờ tin nhắn: "10:24"
+export function formatClock(dateString: string): string {
+  const d = new Date(dateString);
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+// Thời gian ở dòng hội thoại (màn 14): hôm nay "10:24", "Hôm qua", trong tuần "T2", xa hơn "12/11"
+export function formatChatTime(dateString: string): string {
+  const d = new Date(dateString);
+  const days = daysAgo(d);
+  if (days <= 0) return formatClock(dateString);
+  if (days === 1) return "Hôm qua";
+  if (days < 7) return WEEKDAYS[d.getDay()];
+  return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}`;
+}
+
+// Dòng ngăn ngày trong màn chat: "Hôm nay", "Hôm qua", "12/11/2026"
+export function formatChatDay(dateString: string): string {
+  const days = daysAgo(new Date(dateString));
+  if (days <= 0) return "Hôm nay";
+  if (days === 1) return "Hôm qua";
+  return formatDate(dateString);
+}

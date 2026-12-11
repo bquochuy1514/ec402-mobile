@@ -87,6 +87,17 @@ async function refreshAccessToken(): Promise<string | null> {
   }
 }
 
+// Làm mới access token, dùng chung một lần gọi nếu nhiều nơi cùng cần.
+// Kết nối chat (socket) cũng gọi hàm này khi backend từ chối token đã hết hạn.
+export function refreshSession(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = refreshAccessToken().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
 // Sau mỗi response: gặp 401 do access token hết hạn → làm mới token rồi gửi lại request cũ
 api.interceptors.response.use(
   (res) => res,
@@ -115,12 +126,7 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    if (!refreshPromise) {
-      refreshPromise = refreshAccessToken().finally(() => {
-        refreshPromise = null;
-      });
-    }
-    const newAccessToken = await refreshPromise;
+    const newAccessToken = await refreshSession();
 
     if (!newAccessToken) {
       await tokenStorage.clear();

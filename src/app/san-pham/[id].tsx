@@ -6,7 +6,7 @@ import { MapPinIcon } from "phosphor-react-native/src/icons/MapPin";
 import { ShareNetworkIcon } from "phosphor-react-native/src/icons/ShareNetwork";
 import { ShieldCheckIcon } from "phosphor-react-native/src/icons/ShieldCheck";
 import { Fragment, useCallback, useState } from "react";
-import { Pressable, ScrollView, Share, View } from "react-native";
+import { Alert, Pressable, ScrollView, Share, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ListingGallery } from "@/components/listing-detail/listing-gallery";
@@ -21,6 +21,8 @@ import { shrinkStyle, sinkStyle } from "@/constants/press";
 import { useApi } from "@/hooks/use-api";
 import { useAuth } from "@/hooks/use-auth";
 import { useRequireAuth } from "@/hooks/use-require-auth";
+import { parseApiError } from "@/lib/api";
+import { openConversation } from "@/lib/chat";
 import { formatPrice, shortProvinceName, shortWardName, timeAgo } from "@/lib/format";
 import { CONDITION_LABELS, getProduct, saveProduct, unsaveProduct, type ProductDetail } from "@/lib/products";
 
@@ -38,6 +40,8 @@ function ProductDetailContent() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const requireAuth = useRequireAuth();
+  const { user } = useAuth();
+  const [openingChat, setOpeningChat] = useState(false);
 
   // Hàm tải phụ thuộc id nên bọc useCallback: id không đổi thì hàm không đổi, useApi không gọi lại
   const fetchProduct = useCallback(() => getProduct(Number(id)), [id]);
@@ -87,6 +91,34 @@ function ProductDetailContent() {
       await (next ? saveProduct(product.id) : unsaveProduct(product.id));
     } catch {
       setSavedOverride(!next); // lỗi (mạng, hoặc tin của chính mình): trả tim về như cũ
+    }
+  };
+
+  // "Nhắn người bán": tìm (hoặc tạo) cuộc trò chuyện với người bán rồi mở màn chat,
+  // kèm id món đồ để tin nhắn đầu tiên gắn thẻ món này
+  const chatWithSeller = async () => {
+    if (product.seller.id === user?.id) {
+      Alert.alert("Tin của bạn", "Đây là tin bạn đăng nên không nhắn cho chính mình được.");
+      return;
+    }
+    if (openingChat) return;
+    setOpeningChat(true);
+    try {
+      const conversation = await openConversation(product.seller.id);
+      router.push({
+        pathname: "/tin-nhan/[id]",
+        params: {
+          id: String(conversation.id),
+          otherId: String(product.seller.id),
+          name: product.seller.fullName,
+          avatar: product.seller.avatar ?? "",
+          productId: String(product.id),
+        },
+      });
+    } catch (err) {
+      Alert.alert("Chưa mở được cuộc trò chuyện", parseApiError(err).message);
+    } finally {
+      setOpeningChat(false);
     }
   };
 
@@ -176,9 +208,9 @@ function ProductDetailContent() {
             </View>
           )}
         </Pressable>
-        {/* Đã đăng nhập: chưa làm gì, chờ làm phần chat */}
+        {/* Khách: mời đăng nhập (màn 28); đã đăng nhập: mở màn chat */}
         <Pressable
-          onPress={() => requireAuth("chat", () => {})}
+          onPress={() => requireAuth("chat", chatWithSeller)}
           accessibilityRole="button"
           className="flex-1"
         >
@@ -188,7 +220,7 @@ function ProductDetailContent() {
               style={sinkStyle(pressed)}
             >
               <AppText variant="label-m" className="text-on-primary">
-                Nhắn người bán
+                {openingChat ? "Đang mở…" : "Nhắn người bán"}
               </AppText>
             </View>
           )}
