@@ -22,7 +22,7 @@ import { useApi } from "@/hooks/use-api";
 import { useAuth } from "@/hooks/use-auth";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { parseApiError } from "@/lib/api";
-import { openConversation } from "@/lib/chat";
+import { startChat } from "@/lib/chat";
 import { formatPrice, shortProvinceName, shortWardName, timeAgo } from "@/lib/format";
 import { CONDITION_LABELS, getProduct, saveProduct, unsaveProduct, type ProductDetail } from "@/lib/products";
 
@@ -104,17 +104,7 @@ function ProductDetailContent() {
     if (openingChat) return;
     setOpeningChat(true);
     try {
-      const conversation = await openConversation(product.seller.id);
-      router.push({
-        pathname: "/tin-nhan/[id]",
-        params: {
-          id: String(conversation.id),
-          otherId: String(product.seller.id),
-          name: product.seller.fullName,
-          avatar: product.seller.avatar ?? "",
-          productId: String(product.id),
-        },
-      });
+      await startChat(product.seller, product.id);
     } catch (err) {
       Alert.alert("Chưa mở được cuộc trò chuyện", parseApiError(err).message);
     } finally {
@@ -169,7 +159,18 @@ function ProductDetailContent() {
         </View>
 
         <View className="px-4">
-          <SellerCard seller={product.seller} />
+          {/* Bấm thẻ người bán: mở Trang người bán (màn 05) */}
+          <Pressable
+            onPress={() => router.push({ pathname: "/nguoi-dung/[id]", params: { id: String(product.seller.id) } })}
+            accessibilityRole="button"
+            accessibilityLabel={`Xem trang người bán ${product.seller.fullName}`}
+          >
+            {({ pressed }) => (
+              <View style={shrinkStyle(pressed)}>
+                <SellerCard seller={product.seller} />
+              </View>
+            )}
+          </Pressable>
         </View>
 
         {/* Nhắc an toàn khi gặp mặt mua bán */}

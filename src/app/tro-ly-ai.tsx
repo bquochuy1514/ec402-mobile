@@ -9,6 +9,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { BotText } from "@/components/chat/bot-text";
 import { MiniListingCard } from "@/components/chat/mini-listing-card";
+import { TypingDots } from "@/components/chat/typing-dots";
 import { AppText } from "@/components/ui/app-text";
 import { IconButton } from "@/components/ui/icon-button";
 import { colors } from "@/constants/colors";
@@ -154,13 +155,9 @@ export default function ChatbotScreen() {
           )}
 
           {sending && (
-            // Ba chấm "đang trả lời"
+            // Ba chấm nhấp nhô "đang trả lời"
             <BotRow>
-              <View className="flex-row gap-[5px] self-start rounded-[16px] border-bold border-strong bg-surface px-3.5 py-3">
-                {[colors.textSecondary, colors.textMuted, colors.textMuted].map((color, i) => (
-                  <View key={i} className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
-                ))}
-              </View>
+              <TypingDots />
             </BotRow>
           )}
         </ScrollView>

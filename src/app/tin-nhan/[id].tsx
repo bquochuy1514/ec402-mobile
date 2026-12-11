@@ -6,6 +6,7 @@ import * as Clipboard from "expo-clipboard";
 import { ArrowBendUpLeftIcon } from "phosphor-react-native/src/icons/ArrowBendUpLeft";
 import { ArrowCounterClockwiseIcon } from "phosphor-react-native/src/icons/ArrowCounterClockwise";
 import { PaperPlaneRightIcon } from "phosphor-react-native/src/icons/PaperPlaneRight";
+import { StarIcon } from "phosphor-react-native/src/icons/Star";
 import { XIcon } from "phosphor-react-native/src/icons/X";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Pressable, TextInput, View } from "react-native";
@@ -14,6 +15,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { ChatAvatar } from "@/components/chat/chat-avatar";
 import { MessageBubble, type LocalMessage } from "@/components/chat/message-bubble";
 import { MessageMenu, type BubbleFrame } from "@/components/chat/message-menu";
+import { TypingDots } from "@/components/chat/typing-dots";
 import { Dialog } from "@/components/layout/dialog";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
@@ -359,7 +361,7 @@ export default function ChatScreen() {
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-surface">
-      {/* Header: quay lại, avatar + trạng thái online. Nút "Đánh giá" làm cùng phần đánh giá. */}
+      {/* Header: quay lại, avatar + trạng thái online, nút "Đánh giá" (mở màn 22) */}
       <View className="flex-row items-center gap-3 border-b-bold border-strong bg-surface px-4 pb-2.5 pt-1">
         <IconButton icon={CaretLeftIcon} label="Quay lại" size={40} onPress={() => router.back()} />
         <ChatAvatar name={params.name} avatar={params.avatar || null} size={42} online={online} />
@@ -373,6 +375,27 @@ export default function ChatScreen() {
             </AppText>
           )}
         </View>
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: "/viet-danh-gia",
+              params: { sellerId: String(otherId), name: params.name, avatar: params.avatar ?? "" },
+            })
+          }
+          hitSlop={7}
+          accessibilityRole="button"
+          accessibilityLabel={`Đánh giá ${params.name}`}
+        >
+          {({ pressed }) => (
+            <View
+              className="flex-row items-center gap-1 rounded-full border-thin border-strong bg-surface px-3 py-1.5"
+              style={shrinkStyle(pressed)}
+            >
+              <StarIcon size={14} weight="bold" color={colors.textPrimary} />
+              <AppText variant="label-s">Đánh giá</AppText>
+            </View>
+          )}
+        </Pressable>
       </View>
 
       {/* Dải món đồ đang nói tới */}
@@ -460,13 +483,9 @@ export default function ChatScreen() {
                   </View>
                 )}
                 {otherTyping && (
-                  // Ba chấm "đang nhập"
+                  // Ba chấm nhấp nhô "đang nhập"
                   <View className="flex-row">
-                    <View className="flex-row items-center gap-[5px] rounded-[16px] rounded-bl-[4px] border-bold border-strong bg-surface px-3.5 py-3">
-                      {[colors.textSecondary, colors.textMuted, colors.textMuted].map((color, i) => (
-                        <View key={i} className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
-                      ))}
-                    </View>
+                    <TypingDots />
                   </View>
                 )}
               </View>

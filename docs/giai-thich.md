@@ -838,3 +838,31 @@ Tin Đang bán đã có bản sửa chờ duyệt: backend không trả nội du
 - Kết quả tìm đồ: `ScrollView horizontal` chứa `MiniListingCard` (`src/components/chat/`), bấm mở trang tin. Mở tin rồi quay lại thì cuộc trò chuyện vẫn còn, vì màn trợ lý vẫn nằm bên dưới trong Stack (chưa bị gỡ); bấm ← thoát hẳn thì mất.
 - **Markdown**: Gemini hay viết `**đậm**` và dòng `- `. `BotText` tự xử lý đúng hai kiểu đó (tách chuỗi bằng biểu thức chính quy, phần đậm là `AppText` lồng trong `AppText`, giống `<strong>` trong `<p>`), không cài thư viện. Web dùng `react-markdown`.
 - Thử trên máy thì phải bật `fleazo-ai`; bản Render có thể "ngủ", lần hỏi đầu chậm.
+
+### 24b. Ba chấm nhấp nhô "đang soạn tin"
+
+`TypingDots` (`src/components/chat/typing-dots.tsx`), dùng ở màn chat (người kia đang gõ) và màn trợ lý AI (đang chờ trả lời).
+- Dùng **`Animated`** có sẵn của React Native (không cài thư viện). Mỗi chấm có một `Animated.Value` chạy từ 0 → 1 → 0; `interpolate` đổi giá trị đó thành `translateY` (nhảy lên 5px) và độ đậm. Ba chấm bắt đầu lệch nhau 150ms nên thành "làn sóng"; `Animated.loop` lặp mãi, cleanup của `useEffect` dừng khi ba chấm biến mất.
+- `useNativeDriver: true`: chuyển động chạy ở phía native, không phải JavaScript tính từng khung hình, nên vẫn mượt khi JS đang bận. Bên web làm bằng CSS `@keyframes` + `animation-delay`.
+- Tạo `Animated.Value` bằng `useState(() => …)` để chỉ tạo một lần khi component dựng lên (giống `useRef`, nhưng đọc trong lúc vẽ thì không bị lint bắt lỗi).
+
+## 25. Đánh giá người bán (màn 05, 05b, 22, 23)
+
+**Luật của backend** (đọc ở `reviews.service.ts`): đánh giá chấm *người bán*, không gắn với món đồ. Mỗi cặp (người viết, người bán) chỉ có **1** đánh giá: `POST /reviews` là "upsert" (chưa có thì tạo, có rồi thì ghi đè). Không tự đánh giá mình. Phải **từng nhắn tin** với người bán (cuộc trò chuyện có ít nhất 1 tin, tin đã thu hồi vẫn tính). Điểm trung bình tính trực tiếp từ bảng đánh giá mỗi lần gọi `GET /users/:id/public`, không lưu sẵn.
+
+**API** (`src/lib/reviews.ts`): `getPublicProfile`, `getSellerReviews` (20/trang), `getMyGivenReviews` (100 bản một lần), `submitReview`. Tin đang bán của người bán: `GET /products?sellerId=` qua `useProductSearch` có sẵn.
+
+**Màn 05/05b `src/app/nguoi-dung/[id].tsx`** (ngoài `(tabs)` như chi tiết tin, nên không có thanh tab; ← luôn về đúng chỗ đã mở):
+- Mở từ thẻ người bán ở chi tiết tin, và "Xem trang của tôi" ở tab Tài khoản.
+- Một `FlatList` cho cả hai tab: `ListHeaderComponent` là thẻ hồ sơ + nút chuyển tab; dữ liệu đổi theo tab (hàng 2 tin, hoặc thẻ đánh giá). Mỗi tab tự tải thêm khi cuộn (`onEndReached`).
+- Trang của chính mình: thay "Nhắn người bán" + "Đánh giá" bằng "Sửa hồ sơ".
+- Quay về từ màn Viết đánh giá thì tải lại điểm và danh sách (`useReloadOnFocus`).
+
+**Màn 22 `src/app/viet-danh-gia.tsx`** (`presentation: "modal"`, trượt từ dưới lên). Tham số: `sellerId`, `name`, `avatar`. Mở từ trang người bán, nút "Đánh giá" ở header chat, nút Sửa ở màn 23.
+- Trước khi hiện form tải **song song** (`Promise.all`) danh sách hội thoại và đánh giá mình đã viết:
+  - chưa có hội thoại với người này (và chưa từng đánh giá) → hiện "Nhắn tin trước đã nha" + nút Nhắn người bán, khỏi phải viết xong mới bị backend từ chối;
+  - đã đánh giá → điền sẵn sao và nhận xét cũ, tiêu đề "Sửa đánh giá", nút "Cập nhật đánh giá".
+- Form chỉ dựng sau khi tải xong, vì `useState(giá trị ban đầu)` chỉ đọc giá trị ban đầu một lần (giống Sửa tin).
+- Chưa chọn sao mà bấm gửi → dòng đỏ "Chọn số sao trước nha". Nhãn "4 sao · Ưng ý" là sticker vàng chữ viết tay.
+
+**Màn 23 `src/app/danh-gia-cua-toi.tsx`**: danh sách `ReviewCard` có nút Sửa (mở màn 22). Thẻ đánh giá và hàng sao dùng chung ở `src/components/reviews/`.

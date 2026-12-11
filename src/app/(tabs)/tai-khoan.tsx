@@ -7,6 +7,8 @@ import { GraduationCapIcon } from "phosphor-react-native/src/icons/GraduationCap
 import { LockKeyIcon } from "phosphor-react-native/src/icons/LockKey";
 import { PencilSimpleIcon } from "phosphor-react-native/src/icons/PencilSimple";
 import { SignOutIcon } from "phosphor-react-native/src/icons/SignOut";
+import { StarIcon } from "phosphor-react-native/src/icons/Star";
+import { StorefrontIcon } from "phosphor-react-native/src/icons/Storefront";
 import { TagIcon } from "phosphor-react-native/src/icons/Tag";
 import { useCallback, type ReactNode } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -26,7 +28,6 @@ import { getMyMembership } from "@/lib/membership";
 import { getMyProducts } from "@/lib/products";
 
 // Tab Tài khoản (màn 17). Khách thấy lời mời đăng nhập; đã đăng nhập thì thấy hồ sơ, gói, các mục.
-// Các dòng chưa có màn (Xem trang của tôi, Đánh giá tôi đã viết) tạm ẩn, làm tới đâu hiện tới đó.
 export default function AccountScreen() {
   const { user, isLoading } = useAuth();
 
@@ -150,6 +151,18 @@ function AccountContent({ user }: { user: User }) {
           label="Tin của tôi"
           badge={pendingCount > 0 ? { text: `${pendingCount} chờ duyệt`, className: "bg-warning" } : undefined}
           onPress={() => router.push("/tin-cua-toi")}
+        />
+        <MenuRow
+          icon={StorefrontIcon}
+          label="Xem trang của tôi"
+          divider
+          onPress={() => router.push({ pathname: "/nguoi-dung/[id]", params: { id: String(me.id) } })}
+        />
+        <MenuRow
+          icon={StarIcon}
+          label="Đánh giá tôi đã viết"
+          divider
+          onPress={() => router.push("/danh-gia-cua-toi")}
         />
       </Section>
 

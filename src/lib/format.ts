@@ -107,3 +107,8 @@ export function formatChatDay(dateString: string): string {
   if (days === 1) return "Hôm qua";
   return formatDate(dateString);
 }
+
+// Điểm đánh giá 4.8 → "4,8" (cách viết số thập phân của Việt Nam)
+export function formatRating(rating: number): string {
+  return rating.toFixed(1).replace(".", ",");
+}

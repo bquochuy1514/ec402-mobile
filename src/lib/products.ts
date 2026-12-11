@@ -57,6 +57,7 @@ export type ProductQuery = {
   minPrice?: number;
   maxPrice?: number;
   sort?: ProductSort;
+  sellerId?: number; // chỉ tin của một người bán (trang người bán)
   page?: number;
   limit?: number;
 };

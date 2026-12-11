@@ -6,11 +6,11 @@ import { View } from "react-native";
 
 import { AppText } from "@/components/ui/app-text";
 import { colors } from "@/constants/colors";
-import { initials } from "@/lib/format";
+import { formatRating, initials } from "@/lib/format";
 import type { ProductDetail } from "@/lib/products";
 
 // Thẻ người bán ở màn chi tiết: ảnh đại diện, tên, trường, số sao.
-// Tạm chưa bấm được: màn hồ sơ người bán (05) chưa làm.
+// Màn chi tiết bọc thẻ trong Pressable để mở Trang người bán (05).
 export function SellerCard({ seller }: { seller: ProductDetail["seller"] }) {
   const reviewCount = seller._count?.reviewsReceived;
 
@@ -40,8 +40,7 @@ export function SellerCard({ seller }: { seller: ProductDetail["seller"] }) {
           <StarIcon size={15} weight="bold" color={colors.textAccent} />
           {seller.avgRating > 0 ? (
             <>
-              {/* 4.8 → "4,8" theo cách viết số thập phân của Việt Nam */}
-              <AppText variant="label-s">{seller.avgRating.toFixed(1).replace(".", ",")}</AppText>
+              <AppText variant="label-s">{formatRating(seller.avgRating)}</AppText>
               {reviewCount !== undefined && (
                 <AppText variant="body-s" className="text-secondary">
                   · {reviewCount} đánh giá

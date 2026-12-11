@@ -1,3 +1,5 @@
+import { router } from "expo-router";
+
 import { api } from "@/lib/api";
 import type { Paginated } from "@/lib/products";
 
@@ -49,4 +51,21 @@ export async function getMessages(conversationId: number, page: number) {
     params: { page, limit: MESSAGES_PAGE_SIZE },
   });
   return data;
+}
+
+// Mở màn chat với một người (nút "Nhắn người bán" ở chi tiết tin và trang người bán):
+// tìm hoặc tạo cuộc trò chuyện rồi mở màn chat. productId: món đang hỏi, gắn vào tin nhắn đầu tiên.
+// Lỗi thì ném ra để màn gọi tự báo.
+export async function startChat(person: ChatUser, productId?: number) {
+  const conversation = await openConversation(person.id);
+  router.push({
+    pathname: "/tin-nhan/[id]",
+    params: {
+      id: String(conversation.id),
+      otherId: String(person.id),
+      name: person.fullName,
+      avatar: person.avatar ?? "",
+      ...(productId && { productId: String(productId) }),
+    },
+  });
 }

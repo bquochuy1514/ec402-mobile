@@ -11,4 +11,6 @@ export const colors = {
   bgPrimary: "#B04A1A", // clay500, nền/viền cam (ví dụ viền ảnh nhỏ đang chọn)
   danger: "#B23A2E", // brick600, chữ/icon việc nguy hiểm (Đăng xuất, Hủy tin)
   bgSurface: "#FBF6EC", // paper100, nền thẻ (viền quanh chấm online)
+  star: "#E8B23A", // turmeric400, sao đánh giá đã tô
+  starEmpty: "#D9C9AE", // kraft300, sao chưa tô
 } as const;

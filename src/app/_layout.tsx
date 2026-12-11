@@ -82,6 +82,11 @@ export default function RootLayout() {
           <Stack.Screen name="doi-mat-khau" />
           <Stack.Screen name="tin-nhan/[id]" />
           <Stack.Screen name="tro-ly-ai" />
+          {/* Trang người bán, Đánh giá tôi đã viết: trượt từ phải như chi tiết tin */}
+          <Stack.Screen name="nguoi-dung/[id]" />
+          <Stack.Screen name="danh-gia-cua-toi" />
+          {/* Viết đánh giá: trượt từ dưới lên, có nút ✕ */}
+          <Stack.Screen name="viet-danh-gia" options={{ presentation: "modal" }} />
           <Stack.Screen name="goi-thanh-vien" />
           {/* Màn kết quả thanh toán: tắt vuốt lùi để không lỡ tay quay lại màn chọn gói khi đang xác nhận */}
           <Stack.Screen name="goi-thanh-vien/ket-qua" options={{ gestureEnabled: false }} />

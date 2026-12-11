@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { ChatCircleDotsIcon } from "phosphor-react-native/src/icons/ChatCircleDots";
 import { HeartIcon } from "phosphor-react-native/src/icons/Heart";
 import { PlusIcon } from "phosphor-react-native/src/icons/Plus";
+import { StarIcon } from "phosphor-react-native/src/icons/Star";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -17,11 +18,12 @@ const REASONS = {
   chat: { Icon: ChatCircleDotsIcon, title: "Đăng nhập để nhắn người bán" },
   save: { Icon: HeartIcon, title: "Đăng nhập để lưu tin" },
   post: { Icon: PlusIcon, title: "Đăng nhập để đăng tin" },
+  review: { Icon: StarIcon, title: "Đăng nhập để đánh giá" },
 } as const;
 
 // Màn Mời đăng nhập (màn 28): khung trượt từ dưới lên, đè lên màn đang xem (thấy mờ phía sau).
 // Route riêng mở dạng "transparentModal" (nền trong suốt), khung trượt là BottomSheet.
-// Tham số reason: chat | save | post.
+// Tham số reason: chat | save | post | review.
 export default function LoginPromptScreen() {
   const { reason = "chat" } = useLocalSearchParams<{ reason?: AuthReason }>();
   const { Icon, title } = REASONS[reason] ?? REASONS.chat;
