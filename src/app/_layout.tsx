@@ -81,6 +81,7 @@ export default function RootLayout() {
           <Stack.Screen name="sua-ho-so" />
           <Stack.Screen name="doi-mat-khau" />
           <Stack.Screen name="tin-nhan/[id]" />
+          <Stack.Screen name="tro-ly-ai" />
           <Stack.Screen name="goi-thanh-vien" />
           {/* Màn kết quả thanh toán: tắt vuốt lùi để không lỡ tay quay lại màn chọn gói khi đang xác nhận */}
           <Stack.Screen name="goi-thanh-vien/ket-qua" options={{ gestureEnabled: false }} />

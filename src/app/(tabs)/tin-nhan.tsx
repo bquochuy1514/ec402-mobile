@@ -1,5 +1,7 @@
 import { router } from "expo-router";
+import { CaretRightIcon } from "phosphor-react-native/src/icons/CaretRight";
 import { ChatCircleDotsIcon } from "phosphor-react-native/src/icons/ChatCircleDots";
+import { SparkleIcon } from "phosphor-react-native/src/icons/Sparkle";
 import { TagIcon } from "phosphor-react-native/src/icons/Tag";
 import { useCallback, useEffect } from "react";
 import { FlatList, Pressable, RefreshControl, View } from "react-native";
@@ -11,6 +13,7 @@ import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { TextButton } from "@/components/ui/text-button";
 import { colors } from "@/constants/colors";
+import { sinkStyle } from "@/constants/press";
 import { useApi } from "@/hooks/use-api";
 import { useAuth } from "@/hooks/use-auth";
 import { useProductPreviews } from "@/hooks/use-product-previews";
@@ -20,7 +23,7 @@ import { getConversations, type Conversation } from "@/lib/chat";
 import { formatChatTime } from "@/lib/format";
 
 // Tab Tin nhắn (màn 14, trống: 30a). Khách thấy lời mời đăng nhập.
-// Thẻ "Hỏi Fleazo AI" làm ở đợt 2 cùng Chatbot (màn 16).
+// Thẻ "Hỏi Fleazo AI" ở đầu mở màn Chatbot (16); khách cũng dùng được.
 export default function MessagesScreen() {
   const { user, isLoading } = useAuth();
 
@@ -32,6 +35,7 @@ export default function MessagesScreen() {
       ) : (
         <View className="px-4">
           <Header />
+          <AiCard />
           <EmptyState
             icon={ChatCircleDotsIcon}
             title="Đăng nhập để nhắn tin"
@@ -54,6 +58,33 @@ function Header() {
         Hẹn giờ, chốt giá, hỏi thêm về món đồ
       </AppText>
     </View>
+  );
+}
+
+// Thẻ vàng "Hỏi Fleazo AI" (màn 14) → màn Chatbot AI
+function AiCard() {
+  return (
+    <Pressable onPress={() => router.push("/tro-ly-ai")} accessibilityRole="button" accessibilityLabel="Hỏi Fleazo AI">
+      {({ pressed }) => (
+        <View
+          className="flex-row items-center gap-3 rounded-[14px] border-bold border-strong bg-warning px-3.5 py-3"
+          style={sinkStyle(pressed)}
+        >
+          <View className="h-11 w-11 items-center justify-center rounded-full border-bold border-strong bg-surface">
+            <SparkleIcon size={22} weight="bold" color={colors.textAccent} />
+          </View>
+          <View className="flex-1 gap-0.5">
+            <AppText variant="title-s" className="text-on-warning">
+              Hỏi Fleazo AI
+            </AppText>
+            <AppText variant="body-s" className="text-on-warning">
+              Tìm món giúp bạn, giải đáp cách đăng tin và gói thành viên
+            </AppText>
+          </View>
+          <CaretRightIcon size={20} weight="bold" color={colors.textPrimary} />
+        </View>
+      )}
+    </Pressable>
   );
 }
 
@@ -109,7 +140,12 @@ function ConversationList({ myId }: { myId: number }) {
       data={list}
       keyExtractor={(c) => String(c.id)}
       contentContainerClassName="px-4 pb-6"
-      ListHeaderComponent={<Header />}
+      ListHeaderComponent={
+        <View className="pb-1">
+          <Header />
+          <AiCard />
+        </View>
+      }
       renderItem={({ item, index }) => (
         <ConversationRow
           conversation={item}
@@ -172,9 +208,11 @@ function ConversationRow({ conversation, myId, online, productTitle, divider }: 
     <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`Trò chuyện với ${otherUser.fullName}`}>
       {({ pressed }) => (
         <View
-          className={`flex-row items-center gap-3 py-3 ${divider ? "border-t-thin border-subtle" : ""} ${
+          className={`flex-row items-center gap-3 py-3 ${divider ? "border-t-thin border-default" : ""} ${
             pressed ? "bg-sunken" : ""
           }`}
+          // Vạch ngăn nét đứt như Figma
+          style={divider ? { borderStyle: "dashed" } : undefined}
         >
           <ChatAvatar name={otherUser.fullName} avatar={otherUser.avatar} size={52} online={online} />
           <View className="flex-1 gap-[3px]">

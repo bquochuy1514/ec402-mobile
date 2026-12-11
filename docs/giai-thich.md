@@ -814,7 +814,7 @@ Tin Đang bán đã có bản sửa chờ duyệt: backend không trả nội du
 - Tin đầu tiên khi mở từ "Nhắn người bán" gắn `productId` → bong bóng có thẻ món đồ. Dải món đồ trên đầu màn lấy từ `GET /products/:id`, nhớ tạm trong `useProductPreviews` (dùng chung mọi màn); tin không còn Đang bán thì backend trả 404 → hiện "Tin không còn hiển thị".
 - **Đang nhập:** gõ chữ → `emit("typing")` một lần; ngừng gõ 2,5 giây, gửi tin hoặc rời màn → `stopTyping`. Bên nhận hiện ba chấm, tự tắt sau 6 giây nếu không nghe gì thêm.
 - `KeyboardAvoidingView`: bàn phím mở thì đẩy danh sách và ô nhập lên (web không cần vì trình duyệt tự lo).
-- Tin đã thu hồi (`messageRecalled`) hiện "Tin nhắn đã thu hồi" (viền đứt nét). Chatbot AI (16) làm riêng sau.
+- Tin đã thu hồi (`messageRecalled`) hiện "Tin nhắn đã thu hồi" (viền đứt nét). Chatbot AI (16): xem mục 24.
 
 **"Nhắn người bán"** (chi tiết tin): khách → màn 28; đã đăng nhập → `openConversation(seller.id)` (có rồi thì backend trả cuộc cũ) → mở màn chat kèm `productId`. Tin của chính mình thì báo không nhắn được. Cuộc trò chuyện chưa có tin nào không hiện ở màn 14.
 
@@ -825,3 +825,16 @@ Tin Đang bán đã có bản sửa chờ duyệt: backend không trả nội du
 - **Trả lời**: cất tin vào state `replyTo`, hiện thanh "Đang trả lời …" trên ô nhập (nút ✕ để bỏ) và gọi `inputRef.current?.focus()` để mở bàn phím. Gửi thì kèm `replyToId` trong `sendMessage`; backend trả tin có `replyTo` → bong bóng hiện trích dẫn viền cam.
 - **Sao chép**: thư viện `expo-clipboard` (`Clipboard.setStringAsync`). React Native không còn Clipboard có sẵn (web dùng `navigator.clipboard`).
 - **Thu hồi**: hỏi lại bằng `Dialog` "Thu hồi tin nhắn?" (nút đỏ) vì không hoàn tác được; web thì không hỏi. Đồng ý → `emit("recallMessage", { messageId })`. Backend chỉ đánh dấu `isRecalled` (nội dung vẫn trong DB) rồi phát `messageRecalled` cho cả phòng → hai bên cùng đổi thành "Tin nhắn đã thu hồi", kể cả trích dẫn đang trỏ tới tin đó.
+
+## 24. Trợ lý Fleazo AI (màn 16)
+
+**Đường đi của một câu hỏi:** app → `POST /chatbot/message` (fleazo-backend, không cần đăng nhập) → backend chuyển tiếp sang dịch vụ **fleazo-ai** (Python) → fleazo-ai hỏi **Gemini**. Nếu người dùng muốn tìm đồ, Gemini gọi "hàm" `search_listings`; fleazo-ai gọi `GET /products` của backend rồi trả về cả câu trả lời (`reply`) lẫn danh sách tin (`listings`). App không nói chuyện thẳng với Gemini, nên khóa API nằm yên trên server.
+
+**Không ai lưu cuộc trò chuyện:** backend không có bảng nào cho chatbot. App giữ mảng tin trong `useState` và mỗi lần hỏi gửi kèm `history` (tối đa 20 tin gần nhất, `src/lib/chatbot.ts`) để AI "nhớ" ngữ cảnh. Vai trò `user` / `model` là cách gọi của Gemini. Lịch sử phải xen kẽ người dùng / AI, nên khi lỗi app vẫn thêm một câu của AI (câu báo lỗi), giống web.
+
+**Màn `src/app/tro-ly-ai.tsx`** (ngoài `(tabs)`, mở từ thẻ vàng "Hỏi Fleazo AI" ở đầu tab Tin nhắn, khách cũng thấy):
+- Lời chào + 3 gợi ý bấm là gửi (ẩn khi đã có tin). "Làm mới" xóa state, không hỏi lại vì không có gì được lưu.
+- Danh sách dùng `ScrollView` thường (không lật ngược như màn chat) để lời chào nằm trên đầu; `onContentSizeChange` → `scrollToEnd` để luôn thấy câu mới nhất.
+- Kết quả tìm đồ: `ScrollView horizontal` chứa `MiniListingCard` (`src/components/chat/`), bấm mở trang tin. Mở tin rồi quay lại thì cuộc trò chuyện vẫn còn, vì màn trợ lý vẫn nằm bên dưới trong Stack (chưa bị gỡ); bấm ← thoát hẳn thì mất.
+- **Markdown**: Gemini hay viết `**đậm**` và dòng `- `. `BotText` tự xử lý đúng hai kiểu đó (tách chuỗi bằng biểu thức chính quy, phần đậm là `AppText` lồng trong `AppText`, giống `<strong>` trong `<p>`), không cài thư viện. Web dùng `react-markdown`.
+- Thử trên máy thì phải bật `fleazo-ai`; bản Render có thể "ngủ", lần hỏi đầu chậm.
