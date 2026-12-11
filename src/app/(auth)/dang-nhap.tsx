@@ -1,17 +1,22 @@
+import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
+import { GoogleLogoIcon } from "phosphor-react-native/src/icons/GoogleLogo";
 import { useState } from "react";
-import { View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
 
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { TextButton } from "@/components/ui/text-button";
 import { TextField } from "@/components/ui/text-field";
+import { colors } from "@/constants/colors";
+import { shrinkStyle } from "@/constants/press";
 import { hardShadow } from "@/constants/shadow";
 import { useAuth } from "@/hooks/use-auth";
 import { useCloseAuth } from "@/hooks/use-close-auth";
 import { parseApiError, type ApiErrorResponse } from "@/lib/api";
-import { resendOtp, type LoginField } from "@/lib/auth";
+import { googleLoginUrl, resendOtp, type LoginField } from "@/lib/auth";
 import { validateLogin } from "@/lib/validation";
 
 // Màn Đăng nhập (màn 07). Mở từ tab Tài khoản hoặc từ màn Mời đăng nhập.
@@ -19,7 +24,7 @@ import { validateLogin } from "@/lib/validation";
 // reset=1 (vừa đặt lại mật khẩu xong).
 export default function LoginScreen() {
   const params = useLocalSearchParams<{ email?: string; verified?: string; reset?: string }>();
-  const { signIn } = useAuth();
+  const { signIn, signInWithTokens } = useAuth();
   const close = useCloseAuth();
 
   const [email, setEmail] = useState(params.email ?? "");
@@ -52,6 +57,36 @@ export default function LoginScreen() {
       setErrors(parsed);
       setUnverified(parsed.errorCode === "ACCOUNT_NOT_VERIFIED");
       setLoading(false);
+    }
+  };
+
+  // Đăng nhập Google: mở trang Google trong trình duyệt "đăng nhập" của iOS (như luồng PayOS).
+  // Backend xong việc thì chuyển về returnUrl của app kèm token; trình duyệt tự đóng và trả URL đó về.
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const signInWithGoogle = async () => {
+    setGoogleLoading(true);
+    try {
+      // Trong Expo Go có dạng exp://192.168.x.x:8081/--/dang-nhap
+      const returnUrl = Linking.createURL("dang-nhap");
+      const result = await WebBrowser.openAuthSessionAsync(googleLoginUrl(returnUrl), returnUrl);
+      // Người dùng bấm Hủy / đóng trình duyệt: thôi, không báo gì
+      if (result.type !== "success") return;
+
+      const query = Linking.parse(result.url).queryParams ?? {};
+      if (typeof query.access_token === "string" && typeof query.refresh_token === "string") {
+        await signInWithTokens(query.access_token, query.refresh_token);
+        close(); // như đăng nhập thường: đóng cả cụm, quay về màn đang xem
+        return;
+      }
+      // Từ chối ở Google, tài khoản bị khóa…: backend gửi kèm ?error=<câu tiếng Việt>
+      Alert.alert(
+        "Chưa đăng nhập được",
+        typeof query.error === "string" ? query.error : "Đăng nhập Google thất bại, vui lòng thử lại.",
+      );
+    } catch (err) {
+      Alert.alert("Chưa đăng nhập được", parseApiError(err).message);
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -146,7 +181,33 @@ export default function LoginScreen() {
       )}
 
       <Button label="Đăng nhập" onPress={submit} loading={loading} />
-      {/* Nút Google: chờ làm phần backend cho Google, tạm ẩn */}
+
+      {/* Đường kẻ "hoặc" rồi nút Google (viền mực, nền giấy) */}
+      <View className="flex-row items-center gap-3 py-1">
+        <View className="h-0.5 flex-1 bg-inverse" />
+        <AppText variant="body-s" className="text-secondary">
+          hoặc
+        </AppText>
+        <View className="h-0.5 flex-1 bg-inverse" />
+      </View>
+      <Pressable
+        onPress={signInWithGoogle}
+        disabled={googleLoading || loading}
+        accessibilityRole="button"
+        accessibilityLabel="Tiếp tục với Google"
+      >
+        {({ pressed }) => (
+          <View
+            className={`h-12 flex-row items-center justify-center gap-2.5 rounded-md border-bold border-strong ${
+              pressed ? "bg-sunken" : "bg-surface"
+            }`}
+            style={[shrinkStyle(pressed), (googleLoading || loading) && { opacity: 0.5 }]}
+          >
+            <GoogleLogoIcon size={20} weight="bold" color={colors.textPrimary} />
+            <AppText variant="label-m">{googleLoading ? "Đang mở Google…" : "Tiếp tục với Google"}</AppText>
+          </View>
+        )}
+      </Pressable>
 
       {/* Đẩy dòng "Đăng ký" xuống đáy màn */}
       <View className="flex-1" />

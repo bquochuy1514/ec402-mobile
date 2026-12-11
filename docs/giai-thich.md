@@ -866,3 +866,20 @@ Tin Đang bán đã có bản sửa chờ duyệt: backend không trả nội du
 - Chưa chọn sao mà bấm gửi → dòng đỏ "Chọn số sao trước nha". Nhãn "4 sao · Ưng ý" là sticker vàng chữ viết tay.
 
 **Màn 23 `src/app/danh-gia-cua-toi.tsx`**: danh sách `ReviewCard` có nút Sửa (mở màn 22). Thẻ đánh giá và hàng sao dùng chung ở `src/components/reviews/`.
+
+## 26. Đăng nhập bằng Google (màn 07)
+
+**OAuth chạy ở backend, app chỉ mở trình duyệt.** App không gọi Google trực tiếp (thư viện Google Sign-In gốc không chạy trong Expo Go). Thay vào đó dùng luồng web có sẵn của backend:
+
+1. Bấm "Tiếp tục với Google" → `WebBrowser.openAuthSessionAsync(url, returnUrl)` mở `GET /auth/google/login?returnUrl=<địa chỉ app>` trong trình duyệt "đăng nhập" của iOS. `returnUrl = Linking.createURL("dang-nhap")`, trong Expo Go có dạng `exp://192.168.x.x:8081/--/dang-nhap`.
+2. Backend (`GoogleAuthGuard`) chuyển sang trang Google, gửi kèm địa chỉ app trong tham số **`state`** của OAuth. Google trả `state` y nguyên khi gọi lại callback, nên đây là cách "nhớ" yêu cầu đến từ app mà không cần lưu gì.
+3. Người dùng chọn tài khoản → Google gọi `/auth/google/callback` → backend tìm hoặc tạo tài khoản theo email, tạo token. Thấy `state` là địa chỉ app → chuyển về `exp://…/--/dang-nhap?access_token=…&refresh_token=…`. Không có `state` (web) → về trang web như cũ.
+4. Trình duyệt thấy địa chỉ bắt đầu bằng `returnUrl` thì tự đóng và trả URL về cho app. App đọc token bằng `Linking.parse`, gọi `signInWithTokens` (cất token vào SecureStore, tải hồ sơ) rồi đóng cụm Đăng nhập.
+
+**An toàn:** backend chỉ nhận `exp://`, `exps://`, `ec402mobile://` (cùng luật với `returnUrl` của PayOS). Nếu nhận mọi địa chỉ, kẻ xấu có thể gửi link đăng nhập kèm `returnUrl=https://trang-cua-no` để lấy token của nạn nhân ("open redirect").
+
+**Lỗi:** từ chối ở Google hay tài khoản bị khóa → bộ bắt lỗi `GoogleCallbackExceptionFilter` (chỉ gắn ở callback) chuyển về app kèm `?error=<câu tiếng Việt>` → app hiện Alert. Bấm "Hủy" của iOS thì `result.type` là `"cancel"`, app im lặng.
+
+**Tài khoản Google mới** chưa có mật khẩu (`hasPassword: false`) → tab Tài khoản hiện "Đặt mật khẩu" (màn 19b). Email đã đăng ký bằng mật khẩu thì đăng nhập Google vào luôn tài khoản đó.
+
+Backend sửa và push 2026-12-11 (commit `feat(auth): support Google login from the mobile app`).

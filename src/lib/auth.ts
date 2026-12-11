@@ -154,3 +154,10 @@ export async function resetPassword(payload: { email: string; password: string; 
   const { data } = await api.post<MessageResponse>("/auth/reset-password", payload);
   return data;
 }
+
+// Đăng nhập Google: không gọi bằng axios mà mở trang này trong trình duyệt (WebBrowser).
+// returnUrl = địa chỉ của app; backend gửi nó qua Google (tham số "state" của OAuth) rồi
+// cuối cùng chuyển về đó kèm ?access_token=…&refresh_token=… (hoặc ?error=… nếu lỗi).
+export function googleLoginUrl(returnUrl: string) {
+  return `${process.env.EXPO_PUBLIC_API_URL}/auth/google/login?returnUrl=${encodeURIComponent(returnUrl)}`;
+}

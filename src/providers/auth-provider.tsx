@@ -10,6 +10,8 @@ type AuthContextValue = {
   user: User | null; // null = khách (chưa đăng nhập)
   isLoading: boolean; // đang kiểm tra token cũ lúc mở app
   signIn: (email: string, password: string) => Promise<void>;
+  // Đăng nhập Google: backend trả thẳng token qua địa chỉ quay về app, chỉ cần cất token rồi tải hồ sơ
+  signInWithTokens: (accessToken: string, refreshToken: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>; // tải lại người dùng sau khi sửa hồ sơ, đổi ảnh
 };
@@ -58,6 +60,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await getProfile());
   }, []);
 
+  const signInWithTokens = useCallback(async (accessToken: string, refreshToken: string) => {
+    await tokenStorage.setTokens(accessToken, refreshToken);
+    setUser(await getProfile());
+  }, []);
+
   // Đăng xuất: báo backend (lỗi mạng cũng bỏ qua), xóa token trên máy, về trạng thái khách
   const signOut = useCallback(async () => {
     try {
@@ -76,8 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // useMemo: chỉ tạo object mới khi user/isLoading đổi, tránh vẽ lại mọi màn đang dùng useAuth
   const value = useMemo(
-    () => ({ user, isLoading, signIn, signOut, refreshUser }),
-    [user, isLoading, signIn, signOut, refreshUser],
+    () => ({ user, isLoading, signIn, signInWithTokens, signOut, refreshUser }),
+    [user, isLoading, signIn, signInWithTokens, signOut, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
